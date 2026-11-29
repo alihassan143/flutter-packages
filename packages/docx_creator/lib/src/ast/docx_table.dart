@@ -626,11 +626,17 @@ class DocxTableRow extends DocxNode {
   /// Conditional formatting style flags (e.g., '100000000000' for header row).
   final String? cnfStyle;
 
+  /// Whether this row must stay whole across a page break (OOXML
+  /// `<w:cantSplit/>`) rather than being divided between this row's
+  /// content on one page and the rest on the next.
+  final bool cantSplit;
+
   const DocxTableRow({
     required this.cells,
     this.height,
     this.isHeader = false,
     this.cnfStyle,
+    this.cantSplit = false,
     super.id,
   });
 
@@ -639,12 +645,14 @@ class DocxTableRow extends DocxNode {
     int? height,
     bool? isHeader,
     String? cnfStyle,
+    bool? cantSplit,
   }) {
     return DocxTableRow(
       cells: cells ?? this.cells,
       height: height ?? this.height,
       isHeader: isHeader ?? this.isHeader,
       cnfStyle: cnfStyle ?? this.cnfStyle,
+      cantSplit: cantSplit ?? this.cantSplit,
       id: id,
     );
   }
@@ -675,7 +683,11 @@ class DocxTableRow extends DocxNode {
       'w:tr',
       nest: () {
         // Row properties
-        if (height != null || isHeader || this.isHeader || cnfStyle != null) {
+        if (height != null ||
+            isHeader ||
+            this.isHeader ||
+            cnfStyle != null ||
+            cantSplit) {
           builder.element(
             'w:trPr',
             nest: () {
@@ -697,6 +709,10 @@ class DocxTableRow extends DocxNode {
               // Mark as header row (repeats on each page)
               if (isHeader || this.isHeader) {
                 builder.element('w:tblHeader');
+              }
+              // Row must stay whole across a page break.
+              if (cantSplit) {
+                builder.element('w:cantSplit');
               }
             },
           );
