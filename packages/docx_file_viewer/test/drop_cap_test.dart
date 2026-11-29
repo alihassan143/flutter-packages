@@ -7,7 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('DropCap Rendering', () {
-    testWidgets('buildDropCap renders the drop cap letter', (tester) async {
+    testWidgets(
+        'buildDropCap renders the drop cap letter through the custom '
+        'RenderDocxDropCap core (selection off)', (tester) async {
       final dropCap = DocxDropCap(
         letter: 'D',
         lines: 3,
@@ -33,25 +35,58 @@ void main() {
         ),
       );
 
-      // Debug: print the widget tree
-      debugDumpApp();
+      expect(find.byType(DocxDropCapRenderWidget), findsOneWidget,
+          reason: 'Should render through the custom render-object core');
+      // The old widget-composition fallback shouldn't be in the tree at all.
+      expect(find.byType(DropCapText), findsNothing);
 
-      // Find the DropCapText widget
-      final dropCapTextFinder = find.byType(DropCapText);
-      expect(dropCapTextFinder, findsOneWidget,
-          reason: 'Should find DropCapText widget');
+      final render = tester.renderObject(find.byType(DocxDropCapRenderWidget))
+          as RenderDocxDropCap;
+      final capGlyph = render.firstChild! as RenderDocxParagraph;
+      final narrowText = render.childAfter(capGlyph)! as RenderDocxParagraph;
+      final remainderText =
+          render.childAfter(narrowText)! as RenderDocxParagraph;
 
-      // Find DropCap widget (the custom widget with the letter)
-      final dropCapWidgetFinder = find.byType(DropCap);
-      expect(dropCapWidgetFinder, findsOneWidget,
-          reason: 'Should find DropCap widget with the letter');
+      expect(capGlyph.plainText, 'D');
+      expect(
+        narrowText.plainText + remainderText.plainText,
+        'rop caps are used to emphasize the leading paragraph.',
+      );
+    });
 
-      // Find the Text widget containing "D"
-      final letterFinder = find.text('D');
-      expect(letterFinder, findsOneWidget,
-          reason: 'Should find the letter D somewhere in the widget tree');
+    testWidgets(
+        'buildDropCap falls back to DropCapText when selection is on',
+        (tester) async {
+      final dropCap = DocxDropCap(
+        letter: 'D',
+        lines: 3,
+        restOfParagraph: [
+          DocxText('rop caps are used to emphasize the leading paragraph.'),
+        ],
+      );
 
-      // Find the text "rop caps" - search for RichText containing this text
+      final builder = ParagraphBuilder(
+        config: const DocxViewConfig(),
+        theme: DocxViewTheme.light(),
+        docxTheme: DocxTheme.empty(),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 400,
+              child: builder.buildDropCap(dropCap),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.byType(DropCapText), findsOneWidget);
+      expect(find.byType(DocxDropCapRenderWidget), findsNothing);
+      expect(find.byType(DropCap), findsOneWidget);
+      expect(find.text('D'), findsOneWidget);
+
       final richTexts = tester.widgetList<RichText>(find.byType(RichText));
       final hasRestOfParagraph =
           richTexts.any((rt) => rt.text.toPlainText().contains('rop caps'));

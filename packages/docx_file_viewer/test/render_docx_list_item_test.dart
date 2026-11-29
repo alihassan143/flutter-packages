@@ -23,11 +23,11 @@ void main() {
             child: DocxListItemRenderWidget(
               key: key,
               markerWidth: 24,
-              marker: const DocxParagraphRenderWidget(
-                text: TextSpan(text: '•'),
+              marker: DocxParagraphRenderWidget(
+                text: const TextSpan(text: '•'),
               ),
-              content: const DocxParagraphRenderWidget(
-                text: TextSpan(text: 'Item one'),
+              content: DocxParagraphRenderWidget(
+                text: const TextSpan(text: 'Item one'),
               ),
             ),
           ),
