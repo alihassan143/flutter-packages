@@ -33,7 +33,10 @@ class DocxParagraphRenderWidget extends MultiChildRenderObjectWidget {
       text: text,
       textAlign: textAlign,
       textDirection: Directionality.of(context),
-    );
+    )
+      ..registrar = SelectionContainer.maybeOf(context)
+      ..selectionColor =
+          DefaultSelectionStyle.of(context).selectionColor ?? DefaultSelectionStyle.defaultColor;
   }
 
   @override
@@ -41,6 +44,11 @@ class DocxParagraphRenderWidget extends MultiChildRenderObjectWidget {
     renderObject
       ..text = text
       ..textAlign = textAlign
-      ..textDirection = Directionality.of(context);
+      ..textDirection = Directionality.of(context)
+      // Non-null only under an ancestor SelectionArea - see ParagraphBuilder/
+      // ListBuilder, which wrap each paragraph/list item in its own one.
+      ..registrar = SelectionContainer.maybeOf(context)
+      ..selectionColor =
+          DefaultSelectionStyle.of(context).selectionColor ?? DefaultSelectionStyle.defaultColor;
   }
 }

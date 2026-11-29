@@ -7,6 +7,7 @@
 // one physical page per availableHeight regardless of column count).
 import 'package:docx_creator/docx_creator.dart';
 import 'package:docx_file_viewer/src/docx_view_config.dart';
+import 'package:docx_file_viewer/src/rendering/docx_paragraph_render_widget.dart';
 import 'package:docx_file_viewer/src/widget_generator/docx_widget_generator.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,13 +26,25 @@ Future<void> _pump(WidgetTester tester, Widget page) {
       MaterialApp(home: Scaffold(body: SingleChildScrollView(child: page))));
 }
 
+/// Whether [needle] appears anywhere in the currently-pumped widget tree -
+/// in a Text/RichText/SelectableText/EditableText (what `find.textContaining`
+/// already covers), or in a DocxParagraphRenderWidget's span (the common,
+/// non-float, default-config render-object path `find.textContaining` can't
+/// see, since it isn't one of those four widget types).
+bool _hasTextContaining(WidgetTester tester, String needle) {
+  if (find.textContaining(needle).evaluate().isNotEmpty) return true;
+  return tester
+      .widgetList<DocxParagraphRenderWidget>(find.byType(DocxParagraphRenderWidget))
+      .any((w) => w.text.toPlainText().contains(needle));
+}
+
 /// Returns the index of the first page (in [pages]) whose rendered text
 /// contains [marker].
 Future<int> _pageIndexContaining(
     WidgetTester tester, List<Widget> pages, String marker) async {
   for (var i = 0; i < pages.length; i++) {
     await _pump(tester, pages[i]);
-    if (find.textContaining(marker).evaluate().isNotEmpty) return i;
+    if (_hasTextContaining(tester, marker)) return i;
   }
   return -1;
 }
@@ -118,9 +131,10 @@ void main() {
       expect(row.children.every((c) => c is Expanded), true);
 
       for (var i = 0; i < count; i++) {
-        // textContaining matches substrings ("P1" inside "P10") so just
-        // assert presence, not an exact count.
-        expect(find.textContaining('P$i'), findsAtLeastNWidgets(1));
+        // Matches substrings ("P1" inside "P10") so just assert presence,
+        // not an exact count.
+        expect(_hasTextContaining(tester, 'P$i'), isTrue,
+            reason: 'P$i must be rendered somewhere');
       }
     });
 

@@ -4,6 +4,7 @@
 // by estimated height, so anything taller than one page just overflowed.
 import 'package:docx_creator/docx_creator.dart';
 import 'package:docx_file_viewer/src/docx_view_config.dart';
+import 'package:docx_file_viewer/src/rendering/docx_paragraph_render_widget.dart';
 import 'package:docx_file_viewer/src/widget_generator/docx_widget_generator.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,6 +19,18 @@ DocxBuiltDocument _docWith(List<DocxNode> elements) => DocxBuiltDocument(
 Future<void> _pump(WidgetTester tester, Widget page) {
   return tester.pumpWidget(MaterialApp(
       home: Scaffold(body: SingleChildScrollView(child: page))));
+}
+
+/// Whether [needle] appears anywhere in the currently-pumped widget tree -
+/// in a Text/RichText/SelectableText/EditableText (what `find.textContaining`
+/// already covers), or in a DocxParagraphRenderWidget's span (the common,
+/// non-float, default-config render-object path `find.textContaining` can't
+/// see, since it isn't one of those four widget types).
+bool _hasTextContaining(WidgetTester tester, String needle) {
+  if (find.textContaining(needle).evaluate().isNotEmpty) return true;
+  return tester
+      .widgetList<DocxParagraphRenderWidget>(find.byType(DocxParagraphRenderWidget))
+      .any((w) => w.text.toPlainText().contains(needle));
 }
 
 void main() {
@@ -37,11 +50,11 @@ void main() {
     expect(pages.length, greaterThan(1));
 
     await _pump(tester, pages.first);
-    expect(find.textContaining('WORD0'), findsWidgets);
-    expect(find.textContaining('WORD199'), findsNothing);
+    expect(_hasTextContaining(tester, 'WORD0'), isTrue);
+    expect(_hasTextContaining(tester, 'WORD199'), isFalse);
 
     await _pump(tester, pages.last);
-    expect(find.textContaining('WORD199'), findsWidgets);
+    expect(_hasTextContaining(tester, 'WORD199'), isTrue);
   });
 
   testWidgets('an oversized list is split between items, not overflowed',
@@ -58,11 +71,11 @@ void main() {
     expect(pages.length, greaterThan(1));
 
     await _pump(tester, pages.first);
-    expect(find.textContaining('Item number 0 '), findsWidgets);
-    expect(find.textContaining('Item number 59 '), findsNothing);
+    expect(_hasTextContaining(tester, 'Item number 0 '), isTrue);
+    expect(_hasTextContaining(tester, 'Item number 59 '), isFalse);
 
     await _pump(tester, pages.last);
-    expect(find.textContaining('Item number 59 '), findsWidgets);
+    expect(_hasTextContaining(tester, 'Item number 59 '), isTrue);
   });
 
   testWidgets('an oversized table is split between rows, not overflowed',
@@ -85,11 +98,11 @@ void main() {
     expect(pages.length, greaterThan(1));
 
     await _pump(tester, pages.first);
-    expect(find.textContaining('Row 0 cell'), findsWidgets);
-    expect(find.textContaining('Row 59 cell'), findsNothing);
+    expect(_hasTextContaining(tester, 'Row 0 cell'), isTrue);
+    expect(_hasTextContaining(tester, 'Row 59 cell'), isFalse);
 
     await _pump(tester, pages.last);
-    expect(find.textContaining('Row 59 cell'), findsWidgets);
+    expect(_hasTextContaining(tester, 'Row 59 cell'), isTrue);
   });
 
   test('DocxWidgetGenerator yields a single page for short content', () {

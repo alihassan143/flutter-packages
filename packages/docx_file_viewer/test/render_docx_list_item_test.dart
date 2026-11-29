@@ -23,11 +23,11 @@ void main() {
             child: DocxListItemRenderWidget(
               key: key,
               markerWidth: 24,
-              marker: const DocxParagraphRenderWidget(
-                text: TextSpan(text: '•'),
+              marker: DocxParagraphRenderWidget(
+                text: const TextSpan(text: '•'),
               ),
-              content: const DocxParagraphRenderWidget(
-                text: TextSpan(text: 'Item one'),
+              content: DocxParagraphRenderWidget(
+                text: const TextSpan(text: 'Item one'),
               ),
             ),
           ),
@@ -110,7 +110,8 @@ void main() {
       expect(contentTexts, ['Item one', 'Item two']);
     });
 
-    testWidgets('selection mode (default) still uses the Row/SelectableText fallback',
+    testWidgets(
+        'selection mode (default) also uses DocxListItemRenderWidget, wrapped in a SelectionArea',
         (tester) async {
       final paragraphBuilder = ParagraphBuilder(
         config: const DocxViewConfig(),
@@ -127,11 +128,19 @@ void main() {
         home: Scaffold(body: builder.build(list)),
       ));
 
-      expect(find.byType(DocxListItemRenderWidget), findsNothing);
-      expect(find.byType(SelectableText), findsOneWidget);
-      // The marker still migrated to the custom render core regardless of
-      // the content path - see ListBuilder._buildListItem's comment.
-      expect(find.byType(DocxParagraphRenderWidget), findsOneWidget);
+      // No more forcing the SelectableText.rich fallback just because
+      // selection is on - RenderDocxListItem's content child
+      // (RenderDocxParagraph) now participates in OS-level selection
+      // directly, same as ParagraphBuilder's own paragraphs.
+      expect(find.byType(SelectableText), findsNothing);
+      expect(find.byType(DocxListItemRenderWidget), findsOneWidget);
+      expect(
+        find.ancestor(
+          of: find.byType(DocxListItemRenderWidget),
+          matching: find.byType(SelectionArea),
+        ),
+        findsOneWidget,
+      );
     });
   });
 }

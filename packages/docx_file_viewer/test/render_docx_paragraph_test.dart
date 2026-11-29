@@ -8,6 +8,7 @@ import 'package:docx_file_viewer/src/theme/docx_view_theme.dart';
 import 'package:docx_file_viewer/src/widget_generator/paragraph_builder.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -321,7 +322,8 @@ void main() {
       expect(find.byType(Image), findsOneWidget);
     });
 
-    testWidgets('selection mode (default) still uses SelectableText.rich',
+    testWidgets(
+        'selection mode (default) also uses DocxParagraphRenderWidget, wrapped in a SelectionArea',
         (tester) async {
       final builder = ParagraphBuilder(
         theme: DocxViewTheme.light(),
@@ -333,8 +335,86 @@ void main() {
       final widget = builder.build(paragraph);
       await tester.pumpWidget(MaterialApp(home: Scaffold(body: widget)));
 
-      expect(find.byType(SelectableText), findsOneWidget);
-      expect(find.byType(DocxParagraphRenderWidget), findsNothing);
+      // No more forcing the SelectableText.rich/RenderEditable fallback just
+      // because selection is on - RenderDocxParagraph now participates in
+      // OS-level selection directly (see render_docx_paragraph.dart's
+      // _DocxParagraphSelectable).
+      expect(find.byType(SelectableText), findsNothing);
+      expect(find.byType(DocxParagraphRenderWidget), findsOneWidget);
+      expect(
+        find.ancestor(
+          of: find.byType(DocxParagraphRenderWidget),
+          matching: find.byType(SelectionArea),
+        ),
+        findsOneWidget,
+      );
+    });
+  });
+
+  group('RenderDocxParagraph OS-level selection', () {
+    testWidgets(
+        'dragging across the text under a SelectionArea selects it and '
+        'reports a non-empty selected string', (tester) async {
+      SelectedContent? content;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SelectionArea(
+            onSelectionChanged: (selected) => content = selected,
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: DocxParagraphRenderWidget(text: const TextSpan(text: 'How are you')),
+            ),
+          ),
+        ),
+      );
+
+      final paragraph = tester
+          .renderObject<RenderDocxParagraph>(find.byType(DocxParagraphRenderWidget));
+      Offset offsetFor(int textOffset) => paragraph.localToGlobal(
+          paragraph.getCaretRect(TextPosition(offset: textOffset)).center);
+
+      final gesture =
+          await tester.startGesture(offsetFor(4), kind: PointerDeviceKind.mouse);
+      addTearDown(gesture.removePointer);
+      await tester.pump();
+      await gesture.moveTo(offsetFor(7));
+      await gesture.up();
+      await tester.pump();
+
+      expect(content, isNotNull);
+      expect(content!.plainText, isNotEmpty);
+      expect(content!.plainText, 'are');
+    });
+
+    testWidgets('a double-tap selects the whole word under the tap',
+        (tester) async {
+      SelectedContent? content;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SelectionArea(
+            onSelectionChanged: (selected) => content = selected,
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: DocxParagraphRenderWidget(text: const TextSpan(text: 'Hello World')),
+            ),
+          ),
+        ),
+      );
+
+      final paragraph = tester
+          .renderObject<RenderDocxParagraph>(find.byType(DocxParagraphRenderWidget));
+      final insideWorld =
+          paragraph.localToGlobal(paragraph.getCaretRect(const TextPosition(offset: 8)).center);
+
+      await tester.tapAt(insideWorld);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tapAt(insideWorld);
+      await tester.pumpAndSettle();
+
+      expect(content, isNotNull);
+      expect(content!.plainText, 'World');
     });
   });
 }
