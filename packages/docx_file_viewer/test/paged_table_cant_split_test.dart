@@ -7,9 +7,22 @@
 // docx_widget_generator.dart).
 import 'package:docx_creator/docx_creator.dart';
 import 'package:docx_file_viewer/src/docx_view_config.dart';
+import 'package:docx_file_viewer/src/rendering/docx_paragraph_render_widget.dart';
 import 'package:docx_file_viewer/src/widget_generator/docx_widget_generator.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+/// Whether [needle] appears anywhere in the currently-pumped widget tree -
+/// in a Text/RichText/SelectableText/EditableText (what `find.textContaining`
+/// already covers), or in a DocxParagraphRenderWidget's span (the default,
+/// non-float render-object path `find.textContaining` can't see, since it
+/// isn't one of those four widget types).
+bool _hasTextContaining(WidgetTester tester, String needle) {
+  if (find.textContaining(needle).evaluate().isNotEmpty) return true;
+  return tester
+      .widgetList<DocxParagraphRenderWidget>(find.byType(DocxParagraphRenderWidget))
+      .any((w) => w.text.toPlainText().contains(needle));
+}
 
 DocxBuiltDocument _docWith(List<DocxNode> elements) => DocxBuiltDocument(
       elements: elements,
@@ -57,11 +70,11 @@ void main() {
     expect(pages.length, greaterThan(1));
 
     await _pump(tester, pages.first);
-    expect(find.textContaining('filler'), findsWidgets);
-    expect(find.textContaining('ROW0'), findsNothing);
+    expect(_hasTextContaining(tester, 'filler'), isTrue);
+    expect(_hasTextContaining(tester, 'ROW0'), isFalse);
 
     await _pump(tester, pages[1]);
-    expect(find.textContaining('ROW0'), findsWidgets);
+    expect(_hasTextContaining(tester, 'ROW0'), isTrue);
   });
 
   testWidgets(
@@ -70,7 +83,7 @@ void main() {
     final pages = _generate(false);
 
     await _pump(tester, pages.first);
-    expect(find.textContaining('filler'), findsWidgets);
-    expect(find.textContaining('ROW0'), findsWidgets);
+    expect(_hasTextContaining(tester, 'filler'), isTrue);
+    expect(_hasTextContaining(tester, 'ROW0'), isTrue);
   });
 }
