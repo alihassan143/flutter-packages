@@ -292,6 +292,67 @@ void main() {
     });
   });
 
+  group('cantSplit Row Tests (issue #67)', () {
+    test('DocxTableRow with cantSplit has correct property', () {
+      final row = DocxTableRow(
+        cells: [DocxTableCell.text('Cell')],
+        cantSplit: true,
+      );
+
+      expect(row.cantSplit, true);
+    });
+
+    test('DocxTableRow cantSplit builds w:cantSplit in XML', () {
+      final row = DocxTableRow(
+        cells: [DocxTableCell.text('Cell')],
+        cantSplit: true,
+      );
+
+      final builder = XmlBuilder();
+      row.buildXml(builder);
+      final xml = builder.buildDocument().toXmlString();
+
+      expect(xml, contains('w:cantSplit'));
+    });
+
+    test('DocxTableRow without cantSplit does not have w:cantSplit', () {
+      final row = DocxTableRow(cells: [DocxTableCell.text('Cell')]);
+
+      final builder = XmlBuilder();
+      row.buildXml(builder);
+      final xml = builder.buildDocument().toXmlString();
+
+      expect(xml, isNot(contains('w:cantSplit')));
+    });
+
+    test('DocxTableRow copyWith preserves cantSplit', () {
+      final row = DocxTableRow(
+        cells: [DocxTableCell.text('Cell')],
+        cantSplit: true,
+      );
+
+      final copied = row.copyWith(height: 500);
+
+      expect(copied.cantSplit, true);
+      expect(copied.height, 500);
+    });
+
+    test('cantSplit survives a DOCX export/read round-trip', () async {
+      final table = DocxTable(rows: [
+        DocxTableRow(cantSplit: true, cells: [DocxTableCell.text('R1C1')]),
+        DocxTableRow(cells: [DocxTableCell.text('R2C1')]),
+      ]);
+      final doc = DocxBuiltDocument(elements: [table]);
+
+      final bytes = await DocxExporter().exportToBytes(doc);
+      final readDoc = await DocxReader.loadFromBytes(bytes);
+
+      final readTable = readDoc.elements.whereType<DocxTable>().first;
+      expect(readTable.rows.first.cantSplit, true);
+      expect(readTable.rows[1].cantSplit, false);
+    });
+  });
+
   group('Footnotes/Endnotes Round-Trip Tests', () {
     test('DocxBuiltDocument preserves footnotesXml and endnotesXml', () async {
       // Create a document from scratch - no footnotes/endnotes

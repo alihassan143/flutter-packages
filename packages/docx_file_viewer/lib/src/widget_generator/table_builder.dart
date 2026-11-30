@@ -3,6 +3,7 @@ import 'package:docx_file_viewer/src/utils/block_index_counter.dart';
 import 'package:flutter/material.dart';
 
 import '../docx_view_config.dart';
+import '../rendering/docx_table_render_widget.dart';
 import '../theme/docx_view_theme.dart';
 import 'image_builder.dart';
 import 'list_builder.dart';
@@ -63,25 +64,63 @@ class TableBuilder {
     final skipColSpans = List<int>.filled(colWidths.length, 1);
 
     // 2. Build Rows with table-level context
-    final rowWidgets = <Widget>[];
-    for (int r = 0; r < table.rows.length; r++) {
-      rowWidgets.add(_buildRow(
-        table.rows[r],
-        colWidths,
-        skipCounts,
-        skipColSpans,
-        table: table,
-        rowIndex: r,
-        totalRows: table.rows.length,
-        counter: counter,
-      ));
-    }
+    //
+    // Custom RenderDocxTable core (see lib/src/rendering/): one render
+    // object laying out every row's cells directly instead of
+    // `Column(rows: [IntrinsicHeight(Row(cells))...])`. Gated on
+    // `!config.enableSelection`, same as the paragraph/list render cores -
+    // not because RenderDocxTable itself can't cope with selection (it only
+    // positions whatever widget `_buildCell` already built - a nested
+    // table, a `SelectableText.rich`, anything - as an opaque child, so
+    // nested tables/row-col span need no special fallback here), but to
+    // keep this migration's rollout as scoped as #148/#149's.
+    final useRenderTable = !config.enableSelection;
 
-    // 3. Build table content
-    Widget tableContent = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: rowWidgets,
-    );
+    Widget tableContent;
+    if (useRenderTable) {
+      final rows = <List<Widget>>[];
+      final rowWidths = <List<double>>[];
+      final rowMinHeights = <double>[];
+      for (int r = 0; r < table.rows.length; r++) {
+        final row = table.rows[r];
+        final built = _buildRowCells(
+          row,
+          colWidths,
+          skipCounts,
+          skipColSpans,
+          table: table,
+          rowIndex: r,
+          totalRows: table.rows.length,
+          counter: counter,
+        );
+        rows.add(built.cells);
+        rowWidths.add(built.widths);
+        rowMinHeights.add(row.height != null ? row.height! * _twipsToPx : 0);
+      }
+      tableContent = DocxTableRenderWidget(
+        rows: rows,
+        cellWidths: rowWidths,
+        rowMinHeights: rowMinHeights,
+      );
+    } else {
+      final rowWidgets = <Widget>[];
+      for (int r = 0; r < table.rows.length; r++) {
+        rowWidgets.add(_buildRow(
+          table.rows[r],
+          colWidths,
+          skipCounts,
+          skipColSpans,
+          table: table,
+          rowIndex: r,
+          totalRows: table.rows.length,
+          counter: counter,
+        ));
+      }
+      tableContent = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: rowWidgets,
+      );
+    }
 
     // Apply Table-level background if exists
     final tableFill = _resolveColor(table.style.fill, null, null, null);
@@ -122,7 +161,53 @@ class TableBuilder {
     required int totalRows,
     BlockIndexCounter? counter,
   }) {
+    final built = _buildRowCells(
+      row,
+      colWidths,
+      skipCounts,
+      skipColSpans,
+      table: table,
+      rowIndex: rowIndex,
+      totalRows: totalRows,
+      counter: counter,
+    );
+
+    Widget rowWidget = IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: built.cells,
+      ),
+    );
+
+    if (row.height != null) {
+      rowWidget = ConstrainedBox(
+        constraints: BoxConstraints(minHeight: row.height! * _twipsToPx),
+        child: rowWidget,
+      );
+    }
+
+    return rowWidget;
+  }
+
+  /// Builds one row's cell widgets (background/border/padding/content,
+  /// including empty placeholder cells for a vertical merge's continuation
+  /// rows) plus each cell's column width, in the same order - the shared
+  /// core [_buildRow] (old `Column`/`IntrinsicHeight`/`Row` composition) and
+  /// [build]'s `DocxTableRenderWidget` path (new `RenderDocxTable` core)
+  /// both lay these out from, so merge/border/style bookkeeping lives in
+  /// exactly one place regardless of which layout the result feeds.
+  ({List<Widget> cells, List<double> widths}) _buildRowCells(
+    DocxTableRow row,
+    List<double> colWidths,
+    List<int> skipCounts,
+    List<int> skipColSpans, {
+    required DocxTable table,
+    required int rowIndex,
+    required int totalRows,
+    BlockIndexCounter? counter,
+  }) {
     final cells = <Widget>[];
+    final widths = <double>[];
     final style = table.style;
     final look = table.look;
     final totalColumns = colWidths.length;
@@ -258,6 +343,7 @@ class TableBuilder {
             isFirstColumnActual: gridIndex == 0,
             isLastColumnActual: gridIndex + groupSpan - 1 >= totalColumns - 1,
           ));
+          widths.add(width);
 
           gridIndex += groupSpan;
         }
@@ -323,33 +409,21 @@ class TableBuilder {
             isFirstColumnActual: gridIndex == 0,
             isLastColumnActual: (gridIndex + span - 1) >= totalColumns - 1,
           ));
+          widths.add(width);
 
           gridIndex += span;
           cellIndex++;
         } else {
           if (gridIndex < colWidths.length) {
             cells.add(SizedBox(width: colWidths[gridIndex]));
+            widths.add(colWidths[gridIndex]);
           }
           gridIndex++;
         }
       }
     }
 
-    Widget rowWidget = IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: cells,
-      ),
-    );
-
-    if (row.height != null) {
-      rowWidget = ConstrainedBox(
-        constraints: BoxConstraints(minHeight: row.height! * _twipsToPx),
-        child: rowWidget,
-      );
-    }
-
-    return rowWidget;
+    return (cells: cells, widths: widths);
   }
 
   Widget _buildCell(
