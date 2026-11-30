@@ -36,10 +36,12 @@ class RenderDocxTable extends RenderBox
     required List<int> rowLengths,
     required List<double> cellWidths,
     List<double>? rowMinHeights,
+    TextDirection textDirection = TextDirection.ltr,
     List<RenderBox>? children,
   })  : _rowLengths = rowLengths,
         _cellWidths = cellWidths,
-        _rowMinHeights = rowMinHeights ?? List.filled(rowLengths.length, 0) {
+        _rowMinHeights = rowMinHeights ?? List.filled(rowLengths.length, 0),
+        _textDirection = textDirection {
     addAll(children);
   }
 
@@ -67,6 +69,18 @@ class RenderDocxTable extends RenderBox
   set rowMinHeights(List<double> value) {
     if (listEquals(_rowMinHeights, value)) return;
     _rowMinHeights = value;
+    markNeedsLayout();
+  }
+
+  // The Row this class replaces mirrors its children under an RTL
+  // Directionality with no explicit textDirection of its own; this render
+  // object has no ambient Directionality to read during paint, so it must
+  // be told which side is visually "start" explicitly - same reasoning
+  // RenderDocxFloatLayout documents for itself.
+  TextDirection _textDirection;
+  set textDirection(TextDirection value) {
+    if (_textDirection == value) return;
+    _textDirection = value;
     markNeedsLayout();
   }
 
@@ -143,14 +157,18 @@ class RenderDocxTable extends RenderBox
 
       // Lay out every cell in this row for real, once, stretched to
       // `rowHeight` (matches `CrossAxisAlignment.stretch` on the old `Row`
-      // this replaces), and position it.
-      var x = 0.0;
+      // this replaces), and position it. RTL mirrors which edge the first
+      // cell in model order starts from, same as the Row this replaces did
+      // for free under an ambient RTL Directionality.
+      final isRtl = _textDirection == TextDirection.rtl;
+      var x = isRtl ? _tableWidth : 0.0;
       c = child;
       for (var k = 0; k < length; k++) {
         final w = _cellWidths[childStart + k];
         c!.layout(BoxConstraints.tightFor(width: w, height: rowHeight));
+        if (isRtl) x -= w;
         (c.parentData as _TableCellParentData).offset = Offset(x, y);
-        x += w;
+        if (!isRtl) x += w;
         c = childAfter(c);
       }
 

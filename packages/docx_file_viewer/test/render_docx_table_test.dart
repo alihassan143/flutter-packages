@@ -111,5 +111,35 @@ void main() {
       final cellBox = cellKey.currentContext!.findRenderObject() as RenderBox;
       expect(cellBox.size.height, 100);
     });
+
+    testWidgets(
+        'mirrors column order under RTL, same as the Row it replaces',
+        (tester) async {
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.rtl,
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: DocxTableRenderWidget(
+              rows: [
+                [_cell('A1', width: 50), _cell('B1', width: 30)],
+              ],
+              cellWidths: const [
+                [50, 30],
+              ],
+            ),
+          ),
+        ),
+      );
+
+      // Model order is still [A1, B1], but under RTL the first cell in that
+      // order visually starts from the right edge - A1 ends up to the
+      // right of B1, mirroring what an RTL-ambient Row would do.
+      final a1 = tester.getTopLeft(find.text('A1'));
+      final b1 = tester.getTopLeft(find.text('B1'));
+      expect(a1.dx, greaterThan(b1.dx));
+      expect(a1.dx - b1.dx, 30);
+      expect(b1.dx, 0);
+    });
   });
 }
