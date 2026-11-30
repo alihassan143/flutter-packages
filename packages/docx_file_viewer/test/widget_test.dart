@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:docx_creator/docx_creator.dart';
 import 'package:docx_file_viewer/src/docx_view_config.dart';
+import 'package:docx_file_viewer/src/rendering/docx_paragraph_render_widget.dart';
 import 'package:docx_file_viewer/src/search/docx_search_controller.dart';
 import 'package:docx_file_viewer/src/theme/docx_view_theme.dart';
 import 'package:docx_file_viewer/src/utils/block_index_counter.dart';
@@ -204,16 +205,26 @@ void main() {
         home: Scaffold(body: SizedBox(width: 400, child: widget)),
       ));
 
-      // The widget tree must contain at least one RichText / SelectableText.
-      final richFinder =
-          find.byWidgetPredicate((w) => w is RichText || w is SelectableText);
+      // The widget tree must contain at least one text-rendering widget -
+      // RichText/SelectableText for the fallback cases, or
+      // DocxParagraphRenderWidget for the common render-object path this
+      // plain, non-float paragraph takes regardless of config.enableSelection
+      // (see ParagraphBuilder.build()'s guard).
+      final richFinder = find.byWidgetPredicate(
+          (w) => w is RichText || w is SelectableText || w is DocxParagraphRenderWidget);
       expect(richFinder, findsWidgets,
           reason: 'Paragraph must produce text widgets');
 
-      // Both runs must be rendered — 'Hello ' as plain text, 'World' highlighted.
-      expect(find.textContaining('Hello'), findsWidgets,
+      // Both runs must be rendered — 'Hello ' as plain text, 'World'
+      // highlighted. find.textContaining only looks at Text/RichText/
+      // EditableText, so DocxParagraphRenderWidget's span is checked directly.
+      final renderedText = tester
+          .widgetList<DocxParagraphRenderWidget>(find.byType(DocxParagraphRenderWidget))
+          .map((w) => w.text.toPlainText())
+          .join();
+      expect(renderedText, contains('Hello'),
           reason: 'Paragraph text must be rendered');
-      expect(find.textContaining('World'), findsWidgets,
+      expect(renderedText, contains('World'),
           reason: 'Highlighted search match must be rendered');
     });
 

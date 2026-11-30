@@ -66,18 +66,19 @@ void main() {
       // 4. Build widget
       final widget = builder.build(paragraph);
 
-      // 5. Verify widget structure (SelectableText.rich or RichText)
-      // Since it returns a Widget, we pump it?
-      // ParagraphBuilder.build returns a Widget (Padding containing SelectableText/RichText)
+      // 5. Verify widget structure. ParagraphBuilder.build returns a Widget
+      // (Padding containing a DocxParagraphRenderWidget - see that file and
+      // the ParagraphBuilder guard this no longer depends on
+      // config.enableSelection for).
 
       await tester.pumpWidget(MaterialApp(home: Scaffold(body: widget)));
 
       // Find TextSpan
-      final finder = find.byType(SelectableText);
+      final finder = find.byType(DocxParagraphRenderWidget);
       expect(finder, findsOneWidget);
 
-      final selectable = tester.widget<SelectableText>(finder);
-      final span = selectable.textSpan!;
+      final rendered = tester.widget<DocxParagraphRenderWidget>(finder);
+      final span = rendered.text as TextSpan;
       // First child span
       final childSpan = span.children![0] as TextSpan;
 

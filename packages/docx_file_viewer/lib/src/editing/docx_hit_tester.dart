@@ -70,11 +70,12 @@ class DocxHitTester {
     // see paragraph_builder.dart) - that placeholder counts as one extra
     // character in the TextPainter's offset space, ahead of every real
     // child, so it must be subtracted to get back to the paragraph model's
-    // own offsets. RenderDocxParagraph never carries a WidgetSpan (see its
-    // own doc comment) — a firstLine-indented paragraph always renders
-    // through the RichText/SelectableText.rich path instead, so this never
-    // applies when renderer is a RenderDocxParagraph.
-    final hasIndentPlaceholder = renderer is! RenderDocxParagraph && (node.indentFirstLine ?? 0) > 0;
+    // own offsets. This used to be skipped for RenderDocxParagraph on the
+    // (now stale) assumption that it never carries a WidgetSpan at all;
+    // since it handles WidgetSpan children the same way RichText does (see
+    // its own doc comment), the indent placeholder applies to it exactly
+    // the same as to RenderParagraph/RenderEditable.
+    final hasIndentPlaceholder = (node.indentFirstLine ?? 0) > 0;
     final maxOffset = paragraphTextLength(node);
     final rawOffset = textPosition.offset - (hasIndentPlaceholder ? 1 : 0);
     final offset = rawOffset < 0 ? 0 : (rawOffset > maxOffset ? maxOffset : rawOffset);

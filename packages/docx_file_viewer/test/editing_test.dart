@@ -284,8 +284,8 @@ void main() {
     // wrapper placed around it.
     Finder textRenderFinder() => find.descendant(
           of: find.byType(DocxNodeBound),
-          matching: find.byWidgetPredicate(
-              (w) => w is RichText || w is SelectableText),
+          matching: find.byWidgetPredicate((w) =>
+              w is RichText || w is SelectableText || w is DocxParagraphRenderWidget),
         );
 
     testWidgets('resolves a tap at the start of the text to offset 0',

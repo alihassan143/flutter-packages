@@ -45,9 +45,9 @@ void main() {
         home: Scaffold(body: widget),
       ));
 
-      final richText =
-          tester.widget<SelectableText>(find.byType(SelectableText));
-      final span = richText.textSpan as TextSpan;
+      final rendered =
+          tester.widget<DocxParagraphRenderWidget>(find.byType(DocxParagraphRenderWidget));
+      final span = rendered.text as TextSpan;
       final childSpan = span.children!.first as TextSpan;
 
       // accent1 is FF0000 -> Red
@@ -75,9 +75,9 @@ void main() {
         home: Scaffold(body: widget),
       ));
 
-      final richText =
-          tester.widget<SelectableText>(find.byType(SelectableText));
-      final span = richText.textSpan as TextSpan;
+      final rendered =
+          tester.widget<DocxParagraphRenderWidget>(find.byType(DocxParagraphRenderWidget));
+      final span = rendered.text as TextSpan;
       final childSpan = span.children!.first as TextSpan;
 
       expect(childSpan.style?.fontFamily, 'MajorFont');

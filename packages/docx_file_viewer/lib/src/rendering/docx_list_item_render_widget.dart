@@ -8,8 +8,10 @@ import 'render_docx_list_item.dart';
 /// [DocxParagraphRenderWidget]s (plain bullet/number and plain text), but
 /// [marker] may be an `Image.memory` for an image bullet, and [content]
 /// falls back to `RichText`/`SelectableText.rich` when it contains a
-/// [WidgetSpan] or OS-level selection is on — see
-/// `ListBuilder._buildListItem`.
+/// [WidgetSpan] — see `ListBuilder._buildListItem`. OS-level text selection
+/// no longer forces that fallback: a [DocxParagraphRenderWidget] content
+/// child picks up selection on its own via an ancestor `SelectionArea` (see
+/// `render_docx_paragraph.dart`'s `_DocxParagraphSelectable`).
 class DocxListItemRenderWidget extends MultiChildRenderObjectWidget {
   DocxListItemRenderWidget({
     super.key,

@@ -117,12 +117,21 @@ void main() {
       final widget = builder.build(paragraph);
       await tester.pumpWidget(MaterialApp(home: Scaffold(body: widget)));
 
-      // Find Span
+      // Find Span. A plain (non-float) paragraph like this one now renders
+      // through DocxParagraphRenderWidget regardless of
+      // config.enableSelection - see ParagraphBuilder.build()'s guard - with
+      // RichText/SelectableText only still possible for the float case this
+      // paragraph isn't exercising.
       final richTextFinder = find.byType(RichText);
       final selectableTextFinder = find.byType(SelectableText);
+      final renderWidgetFinder = find.byType(DocxParagraphRenderWidget);
 
       TextStyle style;
-      if (richTextFinder.evaluate().isNotEmpty) {
+      if (renderWidgetFinder.evaluate().isNotEmpty) {
+        final rendered = tester.widget<DocxParagraphRenderWidget>(renderWidgetFinder.first);
+        final span = rendered.text as TextSpan;
+        style = span.children![0].style!;
+      } else if (richTextFinder.evaluate().isNotEmpty) {
         final rt = tester.widget<RichText>(richTextFinder.first);
         style = rt.text.style!;
         // Or children spans

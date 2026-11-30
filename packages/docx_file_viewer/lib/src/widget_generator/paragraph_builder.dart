@@ -194,27 +194,26 @@ class ParagraphBuilder {
           lineHeightScale: lineHeightScale,
         );
       } else {
-        // Standard text layout for efficiency if no floats
+        // Standard text layout for efficiency if no floats.
+        //
+        // The custom RenderDocxParagraph core (see lib/src/rendering/): one
+        // render object, one hit-testing API, under our control - instead of
+        // RichText/RenderParagraph or SelectableText.rich/RenderEditable
+        // here. Handles WidgetSpan children (inline image/shape/math, the
+        // first-line-indent spacer) the same way RichText does, via
+        // WidgetSpan.extractFromInlineSpan, and - via
+        // RenderDocxParagraph.registrar - participates in real OS-level text
+        // selection (SelectionArea's Selectable contract) instead of needing
+        // RenderEditable for that, which is what used to force
+        // SelectableText.rich whenever config.enableSelection was true. See
+        // render_docx_paragraph.dart's _DocxParagraphSelectable doc comment
+        // for the one remaining gap (cross-paragraph drag-select).
+        rowWidget = DocxParagraphRenderWidget(
+          text: fullTextSpan,
+          textAlign: textAlign,
+        );
         if (config.enableSelection) {
-          // OS-level text selection stays on SelectableText.rich for now -
-          // the custom render object below doesn't do its own selection UI
-          // yet (an editor built on it will manage selection itself rather
-          // than wanting the OS's), so migrating this path is future work.
-          rowWidget = SelectableText.rich(
-            fullTextSpan,
-            textAlign: textAlign,
-          );
-        } else {
-          // The custom RenderDocxParagraph core (see lib/src/rendering/):
-          // one render object, one hit-testing API, under our control -
-          // instead of RichText/RenderParagraph here. Handles WidgetSpan
-          // children (inline image/shape/math, the first-line-indent
-          // spacer) the same way RichText does, via
-          // WidgetSpan.extractFromInlineSpan.
-          rowWidget = DocxParagraphRenderWidget(
-            text: fullTextSpan,
-            textAlign: textAlign,
-          );
+          rowWidget = SelectionArea(child: rowWidget);
         }
         // Ensure it takes width to respect alignment
         rowWidget = SizedBox(width: double.infinity, child: rowWidget);

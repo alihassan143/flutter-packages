@@ -169,25 +169,45 @@ class ListBuilder {
 
     final contentSpan = TextSpan(children: spans);
     Widget content;
-    if (config.enableSelection) {
-      // OS-level text selection stays on SelectableText.rich - see the same
-      // guard/reasoning in paragraph_builder.dart's build().
-      content = SelectableText.rich(contentSpan);
-    } else if (!containsWidgetSpan(contentSpan)) {
+    if (!containsWidgetSpan(contentSpan)) {
       // Custom RenderDocxListItem core (see lib/src/rendering/): one render
       // object for marker + content instead of Row(SizedBox, Expanded) - see
       // that file's doc comment. Only safe when content has no WidgetSpan
-      // child (inline image/shape/math); falls back to RichText below
-      // otherwise, same as paragraph_builder.dart's own guard.
+      // child (inline image/shape/math); falls back to RichText/
+      // SelectableText.rich below otherwise, same as
+      // paragraph_builder.dart's own guard.
+      //
+      // Used regardless of config.enableSelection now: RenderDocxParagraph
+      // (reused for the content child) participates in real OS-level
+      // selection via a SelectionArea wrapped around it here, the same way
+      // paragraph_builder.dart's build() does - see that file and
+      // render_docx_paragraph.dart's _DocxParagraphSelectable.
+      Widget listItem = DocxListItemRenderWidget(
+        markerWidth: markerWidth,
+        // SelectionContainer.disabled keeps the marker out of the
+        // SelectionArea wrapped around this whole list item below - the
+        // marker was never selectable (see the comment above), and
+        // DocxParagraphRenderWidget now always registers itself with
+        // whatever SelectionContainer is ambient, so without this it would
+        // start picking up drag/selectAll selection like real content.
+        marker: SelectionContainer.disabled(child: markerWidget),
+        content: DocxParagraphRenderWidget(text: contentSpan),
+      );
+      if (config.enableSelection) {
+        listItem = SelectionArea(child: listItem);
+      }
       return Padding(
         key: key,
         padding: EdgeInsets.only(left: indent, top: 2, bottom: 2),
-        child: DocxListItemRenderWidget(
-          markerWidth: markerWidth,
-          marker: markerWidget,
-          content: DocxParagraphRenderWidget(text: contentSpan),
-        ),
+        child: listItem,
       );
+    } else if (config.enableSelection) {
+      // WidgetSpan content (inline image/shape/math in the list item text) -
+      // RenderDocxListItem.getPositionForOffset/plainText only delegate into
+      // a RenderDocxParagraph content child (see that file's doc comment),
+      // so this narrow case still falls back to SelectableText.rich for
+      // OS-level selection.
+      content = SelectableText.rich(contentSpan);
     } else {
       content = RichText(text: contentSpan);
     }
