@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:archive/archive.dart';
 import 'package:docx_creator/docx_creator.dart';
 import 'package:test/test.dart';
+import 'package:xml/xml.dart';
 
 void main() {
   group('List Handling', () {
@@ -170,6 +173,42 @@ void main() {
 
       // List in table cell should be registered
       expect(numberingXml, contains('<w:num w:numId="1">'));
+    });
+
+    test('Bullet glyphs are not paired with the Symbol/Wingdings fonts (#153)',
+        () async {
+      final doc = docx().bullet(['Item 1', 'Item 2', 'Item 3']).build();
+
+      final exporter = DocxExporter();
+      final bytes = await exporter.exportToBytes(doc);
+      final archive = ZipDecoder().decodeBytes(bytes);
+
+      final numberingFile = archive.files.firstWhere(
+        (f) => f.name == 'word/numbering.xml',
+      );
+      final numberingXml = utf8.decode(numberingFile.content);
+
+      // The real Unicode bullet character must still be written as-is.
+      expect(numberingXml, contains('<w:lvlText w:val="•"/>'));
+
+      // Symbol/Wingdings map glyphs by the low byte of the code point, so
+      // pairing them with a real Unicode bullet char renders garbage (e.g.
+      // U+2022 "•" -> Symbol glyph 0x22 -> "∀"). No bullet level's w:rFonts
+      // may reference either legacy symbol-encoded font.
+      final doc2 = XmlDocument.parse(numberingXml);
+      for (final lvl in doc2.findAllElements('w:lvl')) {
+        final isBullet = lvl
+            .findElements('w:numFmt')
+            .any((e) => e.getAttribute('w:val') == 'bullet');
+        if (!isBullet) continue;
+        for (final rFonts in lvl.findAllElements('w:rFonts')) {
+          for (final attr in ['w:ascii', 'w:hAnsi', 'w:cs', 'w:eastAsia']) {
+            final font = rFonts.getAttribute(attr);
+            expect(font, isNot('Symbol'));
+            expect(font, isNot('Wingdings'));
+          }
+        }
+      }
     });
   });
 }

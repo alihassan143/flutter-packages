@@ -108,7 +108,8 @@ void main() {
       final contentTexts = tester
           .widgetList<DocxListItemRenderWidget>(
               find.byType(DocxListItemRenderWidget))
-          .map((w) => (w.content as DocxParagraphRenderWidget).text.toPlainText())
+          .map((w) =>
+              (w.content as DocxParagraphRenderWidget).text.toPlainText())
           .toList();
       expect(contentTexts, ['Item one', 'Item two']);
     });

@@ -83,7 +83,7 @@ class DocxNumberingGenerator {
         <w:ind w:left="$indent" w:hanging="360"/>
       </w:pPr>
       <w:rPr>
-        <w:rFonts w:ascii="Symbol" w:hAnsi="Symbol" w:hint="default"/>
+        <w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial" w:eastAsia="Arial" w:hint="default"/>
       </w:rPr>
     </w:lvl>''');
     }
@@ -251,7 +251,7 @@ class DocxNumberingGenerator {
       buf.writeln('        <w:ind w:left="$indent" w:hanging="$hanging"/>');
       buf.writeln('      </w:pPr>');
 
-      // rPr: font family (default to Symbol for bullet chars, Arial otherwise)
+      // rPr: font family (default to a Unicode-aware font for bullet chars)
       final fontName =
           style.fontFamily ?? (isOrdered ? null : _bulletFont(style.bullet));
       buf.writeln('      <w:rPr>');
@@ -298,11 +298,18 @@ class DocxNumberingGenerator {
 
   /// Returns an appropriate font for a given bullet character so Word renders
   /// it correctly. Falls back to the default body font for unknown chars.
+  ///
+  /// These bullet characters are real Unicode code points (e.g. U+2022 for
+  /// "•"), not legacy symbol-encoded glyphs, so they must be rendered with a
+  /// Unicode-aware font. Pointing them at the legacy "Symbol"/"Wingdings"
+  /// fonts makes Word map the low byte of the code point into that font's
+  /// private glyph table instead (e.g. U+2022 -> Symbol glyph 0x22, which is
+  /// "∀"), producing garbage output. See issue #153.
   static String? _bulletFont(String bullet) {
-    const symbolBullets = {'•', '◦', '▪'};
-    const wingdingsBullets = {'➢', '➤', '✓', '✗', '★'};
-    if (symbolBullets.contains(bullet)) return 'Symbol';
-    if (wingdingsBullets.contains(bullet)) return 'Wingdings';
+    const textBullets = {'•', '◦', '▪', '○'};
+    const unicodeSymbolBullets = {'➢', '➤', '✓', '✗', '★'};
+    if (textBullets.contains(bullet)) return 'Arial';
+    if (unicodeSymbolBullets.contains(bullet)) return 'Segoe UI Symbol';
     return null;
   }
 
