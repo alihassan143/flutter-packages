@@ -1,5 +1,8 @@
 ## Unreleased
 
+### Fixed — bullets rendering as "∀" in Word (#153)
+- `numbering_generator.dart` was pairing real Unicode bullet characters (`•`, `○`, `▪`) in `w:lvlText` with the legacy symbol-encoded **Symbol**/**Wingdings** fonts in `w:rFonts`. Those fonts map glyphs by the low byte of the code point, so U+2022 (`•`) rendered as Symbol's glyph `0x22`, i.e. "∀". Default bullet levels and `_bulletFont` now use real Unicode-aware fonts (`Arial` for the plain bullet glyphs, `Segoe UI Symbol` for the arrow/check/star glyphs) instead. Only affects the DOCX exporter's numbering definitions — PDF export was never affected. The picture-bullet path (`lvlPicBulletId`) is unaffected since its `w:lvlText` is empty.
+
 ### Added — basic multi-column sections (`w:cols`)
 - `DocxSectionDef` gains `columnCount`, `columnSpacing` and `columnSeparator`, read from and written to `w:cols` in `w:sectPr`. Only equal-width columns are supported — `w:cols`'s per-column `w:col` width overrides aren't read or written.
 - **PDF export**: a section with `columnCount > 1` flows body content column-by-column (filling column 1 top-to-bottom before moving to column 2, etc.), paginating across physical pages once every column is full. `PdfLayoutEngine.paginateColumns` reuses the existing single-column `paginate` against a virtual narrow "page" sized to one column's width, rather than threading a variable content width through paragraph/list/table splitting.
