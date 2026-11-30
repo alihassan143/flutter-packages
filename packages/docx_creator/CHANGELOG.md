@@ -1,11 +1,6 @@
 ## 2.0.0
-
 Breaking: `InlineParser.parseRun` now returns `List<DocxInline>` instead of a single `DocxInline`. Needed to fix a bug where a run with more than one `w:t`/`w:br` child (like a multi-line code block) came back as just one line break, losing all the text. If you called `parseRun` directly, use `.single` or loop over the list now.
-
-Also fixed:
-- `<w:cantSplit w:val="off">` was being read as *enabled* no matter what the value was.
-- An HTML parse error could slip through without getting wrapped as `DocxParserException`.
-- Bullets showing up as "∀" in Word (#153) — wrong font was paired with the bullet glyph.
+Also fixed `w:cantSplit w:val="off"` being read as enabled no matter what the value was, an HTML parse error that could slip through without getting wrapped as `DocxParserException`, and bullets showing up as "∀" in Word (#153).
 
 ### Added — basic multi-column sections (`w:cols`)
 - `DocxSectionDef` gains `columnCount`, `columnSpacing` and `columnSeparator`, read from and written to `w:cols` in `w:sectPr`. Only equal-width columns are supported — `w:cols`'s per-column `w:col` width overrides aren't read or written.
