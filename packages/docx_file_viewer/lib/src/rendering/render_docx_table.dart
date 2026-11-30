@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 
 class _TableCellParentData extends ContainerBoxParentData<RenderBox> {}
@@ -45,7 +46,7 @@ class RenderDocxTable extends RenderBox
   List<int> _rowLengths;
   List<int> get rowLengths => _rowLengths;
   set rowLengths(List<int> value) {
-    if (_listEquals(_rowLengths, value)) return;
+    if (listEquals(_rowLengths, value)) return;
     _rowLengths = value;
     markNeedsLayout();
   }
@@ -53,7 +54,7 @@ class RenderDocxTable extends RenderBox
   List<double> _cellWidths;
   List<double> get cellWidths => _cellWidths;
   set cellWidths(List<double> value) {
-    if (_listEquals(_cellWidths, value)) return;
+    if (listEquals(_cellWidths, value)) return;
     _cellWidths = value;
     markNeedsLayout();
   }
@@ -64,7 +65,7 @@ class RenderDocxTable extends RenderBox
   List<double> _rowMinHeights;
   List<double> get rowMinHeights => _rowMinHeights;
   set rowMinHeights(List<double> value) {
-    if (_listEquals(_rowMinHeights, value)) return;
+    if (listEquals(_rowMinHeights, value)) return;
     _rowMinHeights = value;
     markNeedsLayout();
   }
@@ -167,12 +168,4 @@ class RenderDocxTable extends RenderBox
   @override
   bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
       defaultHitTestChildren(result, position: position);
-
-  bool _listEquals<T>(List<T> a, List<T> b) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
-  }
 }
