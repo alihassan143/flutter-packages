@@ -19,7 +19,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 0
+          fetch-tags: true
 
       - uses: subosito/flutter-action@v2
         with:
@@ -30,13 +31,22 @@ jobs:
       - name: Check for changes
         id: check_changes
         run: |
-          # Check if the package directory has changes in the last commit
-          if git diff --name-only HEAD~1 HEAD | grep "^packages/${{ matrix.package }}/"; then
+          # Compare against the previous tag, not just one commit back - a
+          # release can span several commits (e.g. a version bump followed
+          # by changelog-wording fixups), and HEAD~1 only ever sees the
+          # last one of those, silently skipping every other package.
+          prev_tag=$(git describe --tags --abbrev=0 "${GITHUB_REF_NAME}^" 2>/dev/null || echo "")
+          if [ -z "$prev_tag" ]; then
+            range=$(git rev-list --max-parents=0 HEAD)
+          else
+            range="$prev_tag"
+          fi
+          if git diff --name-only "$range" HEAD | grep "^packages/${{ matrix.package }}/"; then
             echo "changed=true" >> $GITHUB_OUTPUT
-            echo "Changes detected in packages/${{ matrix.package }}"
+            echo "Changes detected in packages/${{ matrix.package }} since $range"
           else
             echo "changed=false" >> $GITHUB_OUTPUT
-            echo "No changes in packages/${{ matrix.package }}"
+            echo "No changes in packages/${{ matrix.package }} since $range"
           fi
 
       - name: Install dependencies
