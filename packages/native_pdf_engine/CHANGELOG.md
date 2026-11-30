@@ -2,7 +2,7 @@
 Bumped `jni`, `jni_flutter`, `objective_c`, `jnigen`, and `ffigen` to their latest versions and rewrote both binding-generation scripts for their new APIs. Regenerated all Android/iOS/macOS bindings (the iOS/macOS ones had gone silently empty from an `==` that should've been `=` in a filter callback — fixed that too).
 
 ### Android Gradle Plugin 9 Support
-AGP bumped to 9.3.1 (from 8.11.1) with the example app's Gradle wrapper updated to 9.6.1, `android/build.gradle` only applies the standalone Kotlin Gradle Plugin when built-in Kotlin isn't active, verified with an actual `flutter build apk --debug`, and `jni_flutter` loosened from an exact pin to `^1.0.1`.
+AGP bumped to 9.3.1 (from 8.11.1) with the example app's Gradle wrapper updated to 9.6.1
 
 ## 0.0.8
 
