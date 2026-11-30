@@ -78,8 +78,9 @@ void main() {
         </w:r>
       ''');
 
-      final run =
-          parser.parseRun(xml.rootElement, parentStyle: paraStyle) as DocxText;
+      final run = parser
+          .parseRun(xml.rootElement, parentStyle: paraStyle)
+          .single as DocxText;
 
       expect(run.fontSize, 24, reason: 'Should inherit font size');
       expect(run.fontFamily, 'Arial', reason: 'Should inherit font family');

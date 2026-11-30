@@ -39,8 +39,8 @@ dependencies:
     path: ../docx_creator
   docx_file_viewer:
     path: ../docx_file_viewer
-  file_picker: ^8.1.6
-  web: ^1.1.1
+  file_picker: ^13.4.1
+  web: ^1.1.2
 
 dev_dependencies:
   flutter_test:

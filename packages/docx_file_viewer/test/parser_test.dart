@@ -56,8 +56,9 @@ void main() {
         </w:r>
       ''');
 
-      final run = parser.parseRun(xml.rootElement, parentStyle: parentStyle)
-          as DocxText;
+      final run = parser
+          .parseRun(xml.rootElement, parentStyle: parentStyle)
+          .single as DocxText;
 
       expect(run.content, 'Hello');
       expect(run.fontSize, 24,

@@ -48,9 +48,13 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // kotlinOptions { jvmTarget = ... } is deprecated in favor of the
+    // compilerOptions DSL as of this Kotlin Gradle Plugin version.
     if (shouldApplyKotlinAndroidPlugin) {
-        kotlinOptions {
-            jvmTarget = JavaVersion.VERSION_17
+        kotlin {
+            compilerOptions {
+                jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+            }
         }
     }
 

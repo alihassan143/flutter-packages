@@ -26,10 +26,31 @@ void main() {
   log('macOS SDK: $macosSdkPath');
 
   log('Generating iOS bindings...');
+  final interfaces = {
+    'WKWebView',
+    'WKWebViewConfiguration',
+    'WKPDFConfiguration',
+    'NSURLRequest',
 
+    // UIKit classes transitively referenced by WKWebView
+    'UIAction',
+    'UIMenu',
+    'UISymbolEffectCompletionContext',
+    'UITableViewCell',
+    'UICellConfigurationState',
+    'UITableViewHeaderFooterView',
+    'UIViewConfigurationState',
+  };
+  final protocol = {'WKNavigationDelegate'};
+  final macosInterface = {
+    'WKWebView',
+    'WKWebViewConfiguration',
+    'WKPDFConfiguration',
+    'NSURLRequest',
+  };
   // iOS Configuration - use SDK WebKit header for full protocol support
   final iosConfig = FfiGenerator(
-    headers: Headers(
+    input: Input(
       entryPoints: [
         Uri.file(
           '$iosSdkPath/System/Library/Frameworks/WebKit.framework/Headers/WebKit.h',
@@ -40,26 +61,20 @@ void main() {
       ],
       compilerOptions: ['-isysroot', iosSdkPath],
     ),
-    objectiveC: ObjectiveC(
-      interfaces: Interfaces.includeSet({
-        'WKWebView',
-        'WKWebViewConfiguration',
-        'WKPDFConfiguration',
-        'NSURLRequest',
-
-        // UIKit classes transitively referenced by WKWebView
-        'UIAction',
-        'UIMenu',
-        'UISymbolEffectCompletionContext',
-        'UITableViewCell',
-        'UICellConfigurationState',
-        'UITableViewHeaderFooterView',
-        'UIViewConfigurationState',
-      }),
-      protocols: Protocols.includeSet({'WKNavigationDelegate'}),
-    ),
+    visitors: [
+      Visitor(
+        objCInterface: (node) =>
+            node.isIncluded = interfaces.contains(node.name),
+      ),
+      Visitor(
+        objCProtocol: (node) => node.isIncluded = protocol.contains(node.name),
+      ),
+    ],
+    objectiveC: ObjectiveC(),
     output: Output(
-      dartFile: Uri.file('lib/src/ios/native_pdf_engine_ios_bindings.dart'),
+      dart: DartOutput(
+        path: Uri.file('lib/src/ios/native_pdf_engine_ios_bindings.dart'),
+      ),
       objectiveCFile: Uri.file(
         'ios/native_pdf_engine/Sources/native_pdf_engine/native_pdf_engine.m',
       ),
@@ -77,7 +92,7 @@ void main() {
 
   // macOS Configuration - use SDK WebKit header for full protocol support
   final macosConfig = FfiGenerator(
-    headers: Headers(
+    input: Input(
       entryPoints: [
         Uri.file(
           '$macosSdkPath/System/Library/Frameworks/WebKit.framework/Headers/WebKit.h',
@@ -88,17 +103,20 @@ void main() {
       ],
       compilerOptions: ['-isysroot', macosSdkPath],
     ),
-    objectiveC: ObjectiveC(
-      interfaces: Interfaces.includeSet({
-        'WKWebView',
-        'WKWebViewConfiguration',
-        'WKPDFConfiguration',
-        'NSURLRequest',
-      }),
-      protocols: Protocols.includeSet({'WKNavigationDelegate'}),
-    ),
+    visitors: [
+      Visitor(
+        objCInterface: (node) =>
+            node.isIncluded = macosInterface.contains(node.name),
+      ),
+      Visitor(
+        objCProtocol: (node) => node.isIncluded = protocol.contains(node.name),
+      ),
+    ],
+    objectiveC: ObjectiveC(),
     output: Output(
-      dartFile: Uri.file('lib/src/macos/native_pdf_engine_macos_bindings.dart'),
+      dart: DartOutput(
+        path: Uri.file('lib/src/macos/native_pdf_engine_macos_bindings.dart'),
+      ),
       objectiveCFile: Uri.file(
         'macos/native_pdf_engine/Sources/native_pdf_engine/native_pdf_engine.m',
       ),

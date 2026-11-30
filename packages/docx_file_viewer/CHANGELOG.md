@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.1.0] - 2026-11-30
+
+Paragraphs, list items, tables, drop caps, and floating images now render through their own custom `RenderObject`s instead of composing `RichText`/`SelectableText`/`Row`/`Column` on every build. Paragraphs also get real OS-level text selection (drag to select, double-tap, select all, copy) now, including ones with inline images/math.
+
+Also added:
+- Table rows marked `cantSplit` (issue #67) move to a fresh page instead of getting forced into whatever space is left.
+- Paged mode now honors multi-column sections and `keepNext`.
+- Basic math equation rendering (fractions, super/subscript, radicals).
+
+Fixed:
+- A code block (or anything with multiple line breaks in one run) could render as an empty gray box — needs `docx_creator ^2.0.0`.
+- Drop-cap text could get lost on a plain resize.
+- A drop cap wider than its column used to paint outside its box.
+- List bullets/numbers were briefly selectable when they shouldn't be.
+- Selection highlight color could get stale after a theme change.
+
 ## [1.0.5] - 2026-09-29
 
 ### Fixed

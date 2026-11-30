@@ -1,7 +1,11 @@
-## Unreleased
+## 2.0.0
 
-### Fixed — bullets rendering as "∀" in Word (#153)
-- `numbering_generator.dart` was pairing real Unicode bullet characters (`•`, `○`, `▪`) in `w:lvlText` with the legacy symbol-encoded **Symbol**/**Wingdings** fonts in `w:rFonts`. Those fonts map glyphs by the low byte of the code point, so U+2022 (`•`) rendered as Symbol's glyph `0x22`, i.e. "∀". Default bullet levels and `_bulletFont` now use real Unicode-aware fonts (`Arial` for the plain bullet glyphs, `Segoe UI Symbol` for the arrow/check/star glyphs) instead. Only affects the DOCX exporter's numbering definitions — PDF export was never affected. The picture-bullet path (`lvlPicBulletId`) is unaffected since its `w:lvlText` is empty.
+Breaking: `InlineParser.parseRun` now returns `List<DocxInline>` instead of a single `DocxInline`. Needed to fix a bug where a run with more than one `w:t`/`w:br` child (like a multi-line code block) came back as just one line break, losing all the text. If you called `parseRun` directly, use `.single` or loop over the list now.
+
+Also fixed:
+- `<w:cantSplit w:val="off">` was being read as *enabled* no matter what the value was.
+- An HTML parse error could slip through without getting wrapped as `DocxParserException`.
+- Bullets showing up as "∀" in Word (#153) — wrong font was paired with the bullet glyph.
 
 ### Added — basic multi-column sections (`w:cols`)
 - `DocxSectionDef` gains `columnCount`, `columnSpacing` and `columnSeparator`, read from and written to `w:cols` in `w:sectPr`. Only equal-width columns are supported — `w:cols`'s per-column `w:col` width overrides aren't read or written.

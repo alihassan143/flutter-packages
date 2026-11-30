@@ -18,7 +18,7 @@ class InlineParser {
     for (var child in nodes) {
       if (child is XmlElement) {
         if (child.name.local == 'r') {
-          children.add(parseRun(child, parentStyle: parentStyle));
+          children.addAll(parseRun(child, parentStyle: parentStyle));
         } else if (child.name.local == 'hyperlink') {
           children.addAll(_parseHyperlink(child, parentStyle: parentStyle));
         } else if (child.name.local == 'oMath' ||
@@ -41,23 +41,18 @@ class InlineParser {
     return children;
   }
 
-  /// Parse a single run (w:r) element.
-  DocxInline parseRun(XmlElement run, {DocxStyle? parentStyle}) {
-    // Check for line break
-    if (run.findAllElements('w:br').isNotEmpty) {
-      return const DocxLineBreak();
-    }
-    // Check for tab
-    if (run.findAllElements('w:tab').isNotEmpty) {
-      return const DocxTab();
-    }
-
+  /// Parse a single run (w:r) element. A run can contain more than one
+  /// `w:t`/`w:br`/`w:tab` child in document order - our own exporter writes
+  /// exactly that shape for a multi-line code block (one run, alternating
+  /// `w:t`/`w:br` pairs sharing the run's single `w:rPr`) - so this returns
+  /// every inline the run actually contains, not just the first/only one.
+  List<DocxInline> parseRun(XmlElement run, {DocxStyle? parentStyle}) {
     // Check for drawings (handled separately by MediaHandler)
     final drawing = run.findAllElements('w:drawing').firstOrNull ??
         run.findAllElements('w:pict').firstOrNull;
     if (drawing != null) {
       // Return placeholder - actual parsing done by MediaHandler
-      return _parseDrawing(drawing);
+      return [_parseDrawing(drawing)];
     }
 
     // Check for footnote reference
@@ -65,7 +60,7 @@ class InlineParser {
     if (footnoteRef != null) {
       final idAttr = footnoteRef.getAttribute('w:id');
       final id = int.tryParse(idAttr ?? '0') ?? 0;
-      return DocxFootnoteRef(footnoteId: id);
+      return [DocxFootnoteRef(footnoteId: id)];
     }
 
     // Check for endnote reference
@@ -73,7 +68,7 @@ class InlineParser {
     if (endnoteRef != null) {
       final idAttr = endnoteRef.getAttribute('w:id');
       final id = int.tryParse(idAttr ?? '0') ?? 0;
-      return DocxEndnoteRef(endnoteId: id);
+      return [DocxEndnoteRef(endnoteId: id)];
     }
 
     // Parse formatting
@@ -101,9 +96,7 @@ class InlineParser {
     // 4. Merged properties for formatting checks (bold, italic, etc.)
     final finalProps = baseStyle.merge(parsedProps);
 
-    // Extract text
-    final textElem = run.getElement('w:t');
-    if (textElem != null) {
+    DocxText buildText(String content) {
       // IMPORTANT: Only use DIRECT properties for font-related output
       // This ensures we don't override table style inheritance
       // Font properties should only be emitted if they were explicitly set in source
@@ -119,7 +112,7 @@ class InlineParser {
       final effectiveColor = directColor ?? finalProps.color;
 
       return DocxText(
-        textElem.innerText,
+        content,
         fontWeight: finalProps.fontWeight ?? DocxFontWeight.normal,
         fontStyle: finalProps.fontStyle ?? DocxFontStyle.normal,
         decorations: finalProps.decorations,
@@ -150,7 +143,27 @@ class InlineParser {
       );
     }
 
-    return DocxRawInline(run.toXmlString());
+    // A run's `w:t`/`w:br`/`w:tab` children all share this run's single
+    // `w:rPr`, but there can be more than one of them in document order -
+    // our own exporter writes exactly that for a multi-line code block
+    // (one run, alternating `w:t`/`w:br` pairs). Walking the children
+    // directly (rather than `run.getElement('w:t')`, which only ever sees
+    // the first one, or `findAllElements('w:br')`, which only checks
+    // existence) is what makes every line come back, not just one.
+    final results = <DocxInline>[];
+    for (final child in run.children.whereType<XmlElement>()) {
+      switch (child.name.local) {
+        case 'br':
+          results.add(const DocxLineBreak());
+        case 'tab':
+          results.add(const DocxTab());
+        case 't':
+          results.add(buildText(child.innerText));
+      }
+    }
+    if (results.isNotEmpty) return results;
+
+    return [DocxRawInline(run.toXmlString())];
   }
 
   List<DocxInline> _parseHyperlink(XmlElement hyperlink,
@@ -164,19 +177,21 @@ class InlineParser {
     }
 
     for (var grandChild in hyperlink.findAllElements('w:r')) {
-      final run = parseRun(grandChild, parentStyle: parentStyle);
-      if (run is DocxText && href != null) {
-        final newDecorations = List<DocxTextDecoration>.from(run.decorations);
-        if (!newDecorations.contains(DocxTextDecoration.underline)) {
-          newDecorations.add(DocxTextDecoration.underline);
+      for (final run in parseRun(grandChild, parentStyle: parentStyle)) {
+        if (run is DocxText && href != null) {
+          final newDecorations =
+              List<DocxTextDecoration>.from(run.decorations);
+          if (!newDecorations.contains(DocxTextDecoration.underline)) {
+            newDecorations.add(DocxTextDecoration.underline);
+          }
+          results.add(run.copyWith(
+            href: href,
+            decorations: newDecorations,
+            color: DocxColor.blue,
+          ));
+        } else {
+          results.add(run);
         }
-        results.add(run.copyWith(
-          href: href,
-          decorations: newDecorations,
-          color: DocxColor.blue,
-        ));
-      } else {
-        results.add(run);
       }
     }
     return results;

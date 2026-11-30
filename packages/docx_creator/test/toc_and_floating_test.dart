@@ -106,11 +106,7 @@ void main() {
       );
 
       final parser = InlineParser(context);
-      final inlines = parser.parseRun(element);
-
-      // parseRun returns DocxInlineImage directly if handled?
-      // No, InlineParser.parseRun returns DocxInline.
-      // Wait, InlineParser calls _parseDrawing.
+      final inlines = parser.parseRun(element).single;
 
       expect(inlines, isA<DocxInlineImage>());
       final img = inlines as DocxInlineImage;

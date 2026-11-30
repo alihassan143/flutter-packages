@@ -20,15 +20,18 @@ typedef struct {
   void (*exitIsolate)(void);
   int64_t (*getMainPortId)(void);
   bool (*getCurrentThreadOwnsIsolate)(int64_t);
+  void (*invokeListenerPortBlock)(int64_t port, void*);
+  void (*invokeBlockingPortBlock)(int64_t port, void*, void*);
 } DOBJC_Context;
 
 id objc_retainBlock(id);
 
-#define BLOCKING_BLOCK_IMPL(ctx, BLOCK_SIG, INVOKE_DIRECT, INVOKE_LISTENER)    \
+#define BLOCKING_BLOCK_IMPL(ctx, TYPE, SIG, INVOKE_DIRECT, INVOKE_LISTENER)    \
   assert(ctx->version >= 1);                                                   \
   void* targetIsolate = ctx->currentIsolate();                                 \
   int64_t targetPort = ctx->getMainPortId == NULL ? 0 : ctx->getMainPortId();  \
-  return BLOCK_SIG {                                                           \
+  __block __weak TYPE weakSelfBlock = nil;                                     \
+  TYPE strongSelfBlock = [SIG {                                                \
     void* currentIsolate = ctx->currentIsolate();                              \
     bool mayEnterIsolate =                                                     \
         currentIsolate == NULL &&                                              \
@@ -44,933 +47,824 @@ id objc_retainBlock(id);
       }                                                                        \
     } else {                                                                   \
       void* waiter = ctx->newWaiter();                                         \
+      TYPE selfRetain = [weakSelfBlock copy];                                  \
       INVOKE_LISTENER;                                                         \
       ctx->awaitWaiter(waiter);                                                \
+      (void)selfRetain;                                                        \
     }                                                                          \
-  };
+  } copy];                                                                     \
+  weakSelfBlock = strongSelfBlock;                                             \
+  return strongSelfBlock;
 
 
-typedef BOOL  (^_ProtocolTrampoline)(void * sel);
+__attribute__((visibility("default")))
+@interface _sqyd17_BlockArgs_1pl9qdv : NSObject
+@property (copy) id block;
+
+@end
+@implementation _sqyd17_BlockArgs_1pl9qdv
+@end
+
+typedef void  (^_ListenerTrampoline)(void);
 __attribute__((visibility("default"))) __attribute__((used))
-BOOL  _NativeLibrary_protocolTrampoline_e3qsqz(id target, void * sel) {
-  return ((_ProtocolTrampoline)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel);
+_ListenerTrampoline _sqyd17_wrapListenerBlock_1pl9qdv(
+    int64_t port, DOBJC_Context* ctx) NS_RETURNS_RETAINED {
+  __block __weak _ListenerTrampoline weakSelfBlock = nil;
+  _ListenerTrampoline strongSelfBlock = [^void() {
+    @autoreleasepool {
+      _sqyd17_BlockArgs_1pl9qdv* args = [[_sqyd17_BlockArgs_1pl9qdv alloc] init];
+      args.block = weakSelfBlock;
+      
+      ctx->invokeListenerPortBlock(port, (__bridge_retained void*)args);
+    }
+  } copy];
+  weakSelfBlock = strongSelfBlock;
+  return strongSelfBlock;
 }
 
-typedef void  (^_ListenerTrampoline)(void * arg0, id arg1);
+typedef void  (^_BlockingTrampoline)(void * waiter);
 __attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline _NativeLibrary_wrapListenerBlock_18v1jvf(_ListenerTrampoline block) NS_RETURNS_RETAINED {
-  return ^void(void * arg0, id arg1) {
-    objc_retainBlock(block);
-    block(arg0, (__bridge id)(__bridge_retained void*)(arg1));
-  };
-}
-
-typedef void  (^_BlockingTrampoline)(void * waiter, void * arg0, id arg1);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline _NativeLibrary_wrapBlockingBlock_18v1jvf(
-    _BlockingTrampoline block, _BlockingTrampoline listenerBlock,
-    DOBJC_Context* ctx) NS_RETURNS_RETAINED {
-  BLOCKING_BLOCK_IMPL(ctx, ^void(void * arg0, id arg1), {
-    objc_retainBlock(block);
-    block(nil, arg0, (__bridge id)(__bridge_retained void*)(arg1));
+_ListenerTrampoline _sqyd17_wrapBlockingBlock_1pl9qdv(int64_t port, DOBJC_Context* ctx,
+    void (*directInvoke)(void*)) NS_RETURNS_RETAINED {
+  BLOCKING_BLOCK_IMPL(ctx, _ListenerTrampoline, ^void(), {
+    @autoreleasepool {
+      _sqyd17_BlockArgs_1pl9qdv* args = [[_sqyd17_BlockArgs_1pl9qdv alloc] init];
+      args.block = weakSelfBlock;
+      
+      directInvoke((__bridge_retained void*)args);
+    }
   }, {
-    objc_retainBlock(listenerBlock);
-    listenerBlock(waiter, arg0, (__bridge id)(__bridge_retained void*)(arg1));
+    @autoreleasepool {
+      _sqyd17_BlockArgs_1pl9qdv* args = [[_sqyd17_BlockArgs_1pl9qdv alloc] init];
+      args.block = weakSelfBlock;
+      
+      ctx->invokeBlockingPortBlock(port, (__bridge_retained void*)args, waiter);
+    }
   });
 }
 
-typedef void  (^_ProtocolTrampoline_1)(void * sel, id arg1);
+__attribute__((visibility("default")))
+@interface _sqyd17_BlockArgs_pfv6jd : NSObject
+@property (copy) id block;
+@property (strong) id arg0;
+@property (strong) id arg1;
+@end
+@implementation _sqyd17_BlockArgs_pfv6jd
+@end
+
+typedef void  (^_ListenerTrampoline_1)(id arg0, id arg1);
 __attribute__((visibility("default"))) __attribute__((used))
-void  _NativeLibrary_protocolTrampoline_18v1jvf(id target, void * sel, id arg1) {
-  return ((_ProtocolTrampoline_1)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1);
+_ListenerTrampoline_1 _sqyd17_wrapListenerBlock_pfv6jd(
+    int64_t port, DOBJC_Context* ctx) NS_RETURNS_RETAINED {
+  __block __weak _ListenerTrampoline_1 weakSelfBlock = nil;
+  _ListenerTrampoline_1 strongSelfBlock = [^void(id arg0, id arg1) {
+    @autoreleasepool {
+      _sqyd17_BlockArgs_pfv6jd* args = [[_sqyd17_BlockArgs_pfv6jd alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      args.arg1 = arg1;
+      ctx->invokeListenerPortBlock(port, (__bridge_retained void*)args);
+    }
+  } copy];
+  weakSelfBlock = strongSelfBlock;
+  return strongSelfBlock;
 }
 
-typedef id  (^_ProtocolTrampoline_2)(void * sel, id arg1);
+typedef void  (^_BlockingTrampoline_1)(void * waiter, id arg0, id arg1);
 __attribute__((visibility("default"))) __attribute__((used))
-id  _NativeLibrary_protocolTrampoline_xr62hr(id target, void * sel, id arg1) {
-  return ((_ProtocolTrampoline_2)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1);
-}
-
-typedef void  (^_ListenerTrampoline_1)(void * arg0, struct objc_selector * arg1);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_1 _NativeLibrary_wrapListenerBlock_be1lg6(_ListenerTrampoline_1 block) NS_RETURNS_RETAINED {
-  return ^void(void * arg0, struct objc_selector * arg1) {
-    objc_retainBlock(block);
-    block(arg0, arg1);
-  };
-}
-
-typedef void  (^_BlockingTrampoline_1)(void * waiter, void * arg0, struct objc_selector * arg1);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_1 _NativeLibrary_wrapBlockingBlock_be1lg6(
-    _BlockingTrampoline_1 block, _BlockingTrampoline_1 listenerBlock,
-    DOBJC_Context* ctx) NS_RETURNS_RETAINED {
-  BLOCKING_BLOCK_IMPL(ctx, ^void(void * arg0, struct objc_selector * arg1), {
-    objc_retainBlock(block);
-    block(nil, arg0, arg1);
+_ListenerTrampoline_1 _sqyd17_wrapBlockingBlock_pfv6jd(int64_t port, DOBJC_Context* ctx,
+    void (*directInvoke)(void*)) NS_RETURNS_RETAINED {
+  BLOCKING_BLOCK_IMPL(ctx, _ListenerTrampoline_1, ^void(id arg0, id arg1), {
+    @autoreleasepool {
+      _sqyd17_BlockArgs_pfv6jd* args = [[_sqyd17_BlockArgs_pfv6jd alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      args.arg1 = arg1;
+      directInvoke((__bridge_retained void*)args);
+    }
   }, {
-    objc_retainBlock(listenerBlock);
-    listenerBlock(waiter, arg0, arg1);
+    @autoreleasepool {
+      _sqyd17_BlockArgs_pfv6jd* args = [[_sqyd17_BlockArgs_pfv6jd alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      args.arg1 = arg1;
+      ctx->invokeBlockingPortBlock(port, (__bridge_retained void*)args, waiter);
+    }
   });
 }
 
-typedef void  (^_ProtocolTrampoline_3)(void * sel, struct objc_selector * arg1);
+__attribute__((visibility("default")))
+@interface _sqyd17_BlockArgs_xtuoz7 : NSObject
+@property (copy) id block;
+@property (strong) id arg0;
+@end
+@implementation _sqyd17_BlockArgs_xtuoz7
+@end
+
+typedef void  (^_ListenerTrampoline_2)(id arg0);
 __attribute__((visibility("default"))) __attribute__((used))
-void  _NativeLibrary_protocolTrampoline_be1lg6(id target, void * sel, struct objc_selector * arg1) {
-  return ((_ProtocolTrampoline_3)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1);
+_ListenerTrampoline_2 _sqyd17_wrapListenerBlock_xtuoz7(
+    int64_t port, DOBJC_Context* ctx) NS_RETURNS_RETAINED {
+  __block __weak _ListenerTrampoline_2 weakSelfBlock = nil;
+  _ListenerTrampoline_2 strongSelfBlock = [^void(id arg0) {
+    @autoreleasepool {
+      _sqyd17_BlockArgs_xtuoz7* args = [[_sqyd17_BlockArgs_xtuoz7 alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      ctx->invokeListenerPortBlock(port, (__bridge_retained void*)args);
+    }
+  } copy];
+  weakSelfBlock = strongSelfBlock;
+  return strongSelfBlock;
 }
 
-typedef id  (^_ProtocolTrampoline_4)(void * sel);
+typedef void  (^_BlockingTrampoline_2)(void * waiter, id arg0);
 __attribute__((visibility("default"))) __attribute__((used))
-id  _NativeLibrary_protocolTrampoline_1mbt9g9(id target, void * sel) {
-  return ((_ProtocolTrampoline_4)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel);
-}
-
-typedef NSDragOperation  (^_ProtocolTrampoline_5)(void * sel, id arg1);
-__attribute__((visibility("default"))) __attribute__((used))
-NSDragOperation  _NativeLibrary_protocolTrampoline_u1rw1h(id target, void * sel, id arg1) {
-  return ((_ProtocolTrampoline_5)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1);
-}
-
-typedef BOOL  (^_ProtocolTrampoline_6)(void * sel, id arg1);
-__attribute__((visibility("default"))) __attribute__((used))
-BOOL  _NativeLibrary_protocolTrampoline_3su7tt(id target, void * sel, id arg1) {
-  return ((_ProtocolTrampoline_6)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1);
-}
-
-typedef struct CGRect  (^_ProtocolTrampoline_7)(void * sel);
-__attribute__((visibility("default"))) __attribute__((used))
-struct CGRect  _NativeLibrary_protocolTrampoline_1c3uc0w(id target, void * sel) {
-  return ((_ProtocolTrampoline_7)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel);
-}
-
-typedef void  (^_ListenerTrampoline_2)(void * arg0, BOOL arg1);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_2 _NativeLibrary_wrapListenerBlock_10lndml(_ListenerTrampoline_2 block) NS_RETURNS_RETAINED {
-  return ^void(void * arg0, BOOL arg1) {
-    objc_retainBlock(block);
-    block(arg0, arg1);
-  };
-}
-
-typedef void  (^_BlockingTrampoline_2)(void * waiter, void * arg0, BOOL arg1);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_2 _NativeLibrary_wrapBlockingBlock_10lndml(
-    _BlockingTrampoline_2 block, _BlockingTrampoline_2 listenerBlock,
-    DOBJC_Context* ctx) NS_RETURNS_RETAINED {
-  BLOCKING_BLOCK_IMPL(ctx, ^void(void * arg0, BOOL arg1), {
-    objc_retainBlock(block);
-    block(nil, arg0, arg1);
+_ListenerTrampoline_2 _sqyd17_wrapBlockingBlock_xtuoz7(int64_t port, DOBJC_Context* ctx,
+    void (*directInvoke)(void*)) NS_RETURNS_RETAINED {
+  BLOCKING_BLOCK_IMPL(ctx, _ListenerTrampoline_2, ^void(id arg0), {
+    @autoreleasepool {
+      _sqyd17_BlockArgs_xtuoz7* args = [[_sqyd17_BlockArgs_xtuoz7 alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      directInvoke((__bridge_retained void*)args);
+    }
   }, {
-    objc_retainBlock(listenerBlock);
-    listenerBlock(waiter, arg0, arg1);
+    @autoreleasepool {
+      _sqyd17_BlockArgs_xtuoz7* args = [[_sqyd17_BlockArgs_xtuoz7 alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      ctx->invokeBlockingPortBlock(port, (__bridge_retained void*)args, waiter);
+    }
   });
 }
 
-typedef void  (^_ProtocolTrampoline_8)(void * sel, BOOL arg1);
+__attribute__((visibility("default")))
+@interface _sqyd17_BlockArgs_n8yd09 : NSObject
+@property (copy) id block;
+@property NSURLSessionAuthChallengeDisposition arg0;
+@property (strong) id arg1;
+@end
+@implementation _sqyd17_BlockArgs_n8yd09
+@end
+
+typedef void  (^_ListenerTrampoline_3)(NSURLSessionAuthChallengeDisposition arg0, id arg1);
 __attribute__((visibility("default"))) __attribute__((used))
-void  _NativeLibrary_protocolTrampoline_10lndml(id target, void * sel, BOOL arg1) {
-  return ((_ProtocolTrampoline_8)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1);
+_ListenerTrampoline_3 _sqyd17_wrapListenerBlock_n8yd09(
+    int64_t port, DOBJC_Context* ctx) NS_RETURNS_RETAINED {
+  __block __weak _ListenerTrampoline_3 weakSelfBlock = nil;
+  _ListenerTrampoline_3 strongSelfBlock = [^void(NSURLSessionAuthChallengeDisposition arg0, id arg1) {
+    @autoreleasepool {
+      _sqyd17_BlockArgs_n8yd09* args = [[_sqyd17_BlockArgs_n8yd09 alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      args.arg1 = arg1;
+      ctx->invokeListenerPortBlock(port, (__bridge_retained void*)args);
+    }
+  } copy];
+  weakSelfBlock = strongSelfBlock;
+  return strongSelfBlock;
 }
 
-typedef void  (^_ListenerTrampoline_3)(void * arg0, struct CGRect arg1);
+typedef void  (^_BlockingTrampoline_3)(void * waiter, NSURLSessionAuthChallengeDisposition arg0, id arg1);
 __attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_3 _NativeLibrary_wrapListenerBlock_1e49sma(_ListenerTrampoline_3 block) NS_RETURNS_RETAINED {
-  return ^void(void * arg0, struct CGRect arg1) {
-    objc_retainBlock(block);
-    block(arg0, arg1);
-  };
-}
-
-typedef void  (^_BlockingTrampoline_3)(void * waiter, void * arg0, struct CGRect arg1);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_3 _NativeLibrary_wrapBlockingBlock_1e49sma(
-    _BlockingTrampoline_3 block, _BlockingTrampoline_3 listenerBlock,
-    DOBJC_Context* ctx) NS_RETURNS_RETAINED {
-  BLOCKING_BLOCK_IMPL(ctx, ^void(void * arg0, struct CGRect arg1), {
-    objc_retainBlock(block);
-    block(nil, arg0, arg1);
+_ListenerTrampoline_3 _sqyd17_wrapBlockingBlock_n8yd09(int64_t port, DOBJC_Context* ctx,
+    void (*directInvoke)(void*)) NS_RETURNS_RETAINED {
+  BLOCKING_BLOCK_IMPL(ctx, _ListenerTrampoline_3, ^void(NSURLSessionAuthChallengeDisposition arg0, id arg1), {
+    @autoreleasepool {
+      _sqyd17_BlockArgs_n8yd09* args = [[_sqyd17_BlockArgs_n8yd09 alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      args.arg1 = arg1;
+      directInvoke((__bridge_retained void*)args);
+    }
   }, {
-    objc_retainBlock(listenerBlock);
-    listenerBlock(waiter, arg0, arg1);
+    @autoreleasepool {
+      _sqyd17_BlockArgs_n8yd09* args = [[_sqyd17_BlockArgs_n8yd09 alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      args.arg1 = arg1;
+      ctx->invokeBlockingPortBlock(port, (__bridge_retained void*)args, waiter);
+    }
   });
 }
 
-typedef void  (^_ProtocolTrampoline_9)(void * sel, struct CGRect arg1);
+__attribute__((visibility("default")))
+@interface _sqyd17_BlockArgs_19s8ne9 : NSObject
+@property (copy) id block;
+@property WKMediaPlaybackState arg0;
+@end
+@implementation _sqyd17_BlockArgs_19s8ne9
+@end
+
+typedef void  (^_ListenerTrampoline_4)(WKMediaPlaybackState arg0);
 __attribute__((visibility("default"))) __attribute__((used))
-void  _NativeLibrary_protocolTrampoline_1e49sma(id target, void * sel, struct CGRect arg1) {
-  return ((_ProtocolTrampoline_9)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1);
+_ListenerTrampoline_4 _sqyd17_wrapListenerBlock_19s8ne9(
+    int64_t port, DOBJC_Context* ctx) NS_RETURNS_RETAINED {
+  __block __weak _ListenerTrampoline_4 weakSelfBlock = nil;
+  _ListenerTrampoline_4 strongSelfBlock = [^void(WKMediaPlaybackState arg0) {
+    @autoreleasepool {
+      _sqyd17_BlockArgs_19s8ne9* args = [[_sqyd17_BlockArgs_19s8ne9 alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      ctx->invokeListenerPortBlock(port, (__bridge_retained void*)args);
+    }
+  } copy];
+  weakSelfBlock = strongSelfBlock;
+  return strongSelfBlock;
 }
 
-typedef struct CGPoint  (^_ProtocolTrampoline_10)(void * sel);
+typedef void  (^_BlockingTrampoline_4)(void * waiter, WKMediaPlaybackState arg0);
 __attribute__((visibility("default"))) __attribute__((used))
-struct CGPoint  _NativeLibrary_protocolTrampoline_7ohnx8(id target, void * sel) {
-  return ((_ProtocolTrampoline_10)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel);
-}
-
-typedef void  (^_ListenerTrampoline_4)(void * arg0, struct CGPoint arg1);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_4 _NativeLibrary_wrapListenerBlock_1bktu2(_ListenerTrampoline_4 block) NS_RETURNS_RETAINED {
-  return ^void(void * arg0, struct CGPoint arg1) {
-    objc_retainBlock(block);
-    block(arg0, arg1);
-  };
-}
-
-typedef void  (^_BlockingTrampoline_4)(void * waiter, void * arg0, struct CGPoint arg1);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_4 _NativeLibrary_wrapBlockingBlock_1bktu2(
-    _BlockingTrampoline_4 block, _BlockingTrampoline_4 listenerBlock,
-    DOBJC_Context* ctx) NS_RETURNS_RETAINED {
-  BLOCKING_BLOCK_IMPL(ctx, ^void(void * arg0, struct CGPoint arg1), {
-    objc_retainBlock(block);
-    block(nil, arg0, arg1);
+_ListenerTrampoline_4 _sqyd17_wrapBlockingBlock_19s8ne9(int64_t port, DOBJC_Context* ctx,
+    void (*directInvoke)(void*)) NS_RETURNS_RETAINED {
+  BLOCKING_BLOCK_IMPL(ctx, _ListenerTrampoline_4, ^void(WKMediaPlaybackState arg0), {
+    @autoreleasepool {
+      _sqyd17_BlockArgs_19s8ne9* args = [[_sqyd17_BlockArgs_19s8ne9 alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      directInvoke((__bridge_retained void*)args);
+    }
   }, {
-    objc_retainBlock(listenerBlock);
-    listenerBlock(waiter, arg0, arg1);
+    @autoreleasepool {
+      _sqyd17_BlockArgs_19s8ne9* args = [[_sqyd17_BlockArgs_19s8ne9 alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      ctx->invokeBlockingPortBlock(port, (__bridge_retained void*)args, waiter);
+    }
   });
 }
 
-typedef void  (^_ProtocolTrampoline_11)(void * sel, struct CGPoint arg1);
+__attribute__((visibility("default")))
+@interface _sqyd17_BlockArgs_108000h : NSObject
+@property (copy) id block;
+@property WKNavigationActionPolicy arg0;
+@end
+@implementation _sqyd17_BlockArgs_108000h
+@end
+
+typedef void  (^_ListenerTrampoline_5)(WKNavigationActionPolicy arg0);
 __attribute__((visibility("default"))) __attribute__((used))
-void  _NativeLibrary_protocolTrampoline_1bktu2(id target, void * sel, struct CGPoint arg1) {
-  return ((_ProtocolTrampoline_11)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1);
+_ListenerTrampoline_5 _sqyd17_wrapListenerBlock_108000h(
+    int64_t port, DOBJC_Context* ctx) NS_RETURNS_RETAINED {
+  __block __weak _ListenerTrampoline_5 weakSelfBlock = nil;
+  _ListenerTrampoline_5 strongSelfBlock = [^void(WKNavigationActionPolicy arg0) {
+    @autoreleasepool {
+      _sqyd17_BlockArgs_108000h* args = [[_sqyd17_BlockArgs_108000h alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      ctx->invokeListenerPortBlock(port, (__bridge_retained void*)args);
+    }
+  } copy];
+  weakSelfBlock = strongSelfBlock;
+  return strongSelfBlock;
 }
 
-typedef NSAccessibilityOrientation  (^_ProtocolTrampoline_12)(void * sel);
+typedef void  (^_BlockingTrampoline_5)(void * waiter, WKNavigationActionPolicy arg0);
 __attribute__((visibility("default"))) __attribute__((used))
-NSAccessibilityOrientation  _NativeLibrary_protocolTrampoline_ua0zt4(id target, void * sel) {
-  return ((_ProtocolTrampoline_12)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel);
-}
-
-typedef void  (^_ListenerTrampoline_5)(void * arg0, NSAccessibilityOrientation arg1);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_5 _NativeLibrary_wrapListenerBlock_6qimxm(_ListenerTrampoline_5 block) NS_RETURNS_RETAINED {
-  return ^void(void * arg0, NSAccessibilityOrientation arg1) {
-    objc_retainBlock(block);
-    block(arg0, arg1);
-  };
-}
-
-typedef void  (^_BlockingTrampoline_5)(void * waiter, void * arg0, NSAccessibilityOrientation arg1);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_5 _NativeLibrary_wrapBlockingBlock_6qimxm(
-    _BlockingTrampoline_5 block, _BlockingTrampoline_5 listenerBlock,
-    DOBJC_Context* ctx) NS_RETURNS_RETAINED {
-  BLOCKING_BLOCK_IMPL(ctx, ^void(void * arg0, NSAccessibilityOrientation arg1), {
-    objc_retainBlock(block);
-    block(nil, arg0, arg1);
+_ListenerTrampoline_5 _sqyd17_wrapBlockingBlock_108000h(int64_t port, DOBJC_Context* ctx,
+    void (*directInvoke)(void*)) NS_RETURNS_RETAINED {
+  BLOCKING_BLOCK_IMPL(ctx, _ListenerTrampoline_5, ^void(WKNavigationActionPolicy arg0), {
+    @autoreleasepool {
+      _sqyd17_BlockArgs_108000h* args = [[_sqyd17_BlockArgs_108000h alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      directInvoke((__bridge_retained void*)args);
+    }
   }, {
-    objc_retainBlock(listenerBlock);
-    listenerBlock(waiter, arg0, arg1);
+    @autoreleasepool {
+      _sqyd17_BlockArgs_108000h* args = [[_sqyd17_BlockArgs_108000h alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      ctx->invokeBlockingPortBlock(port, (__bridge_retained void*)args, waiter);
+    }
   });
 }
 
-typedef void  (^_ProtocolTrampoline_13)(void * sel, NSAccessibilityOrientation arg1);
+__attribute__((visibility("default")))
+@interface _sqyd17_BlockArgs_d2nojr : NSObject
+@property (copy) id block;
+@property WKNavigationActionPolicy arg0;
+@property (strong) id arg1;
+@end
+@implementation _sqyd17_BlockArgs_d2nojr
+@end
+
+typedef void  (^_ListenerTrampoline_6)(WKNavigationActionPolicy arg0, id arg1);
 __attribute__((visibility("default"))) __attribute__((used))
-void  _NativeLibrary_protocolTrampoline_6qimxm(id target, void * sel, NSAccessibilityOrientation arg1) {
-  return ((_ProtocolTrampoline_13)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1);
+_ListenerTrampoline_6 _sqyd17_wrapListenerBlock_d2nojr(
+    int64_t port, DOBJC_Context* ctx) NS_RETURNS_RETAINED {
+  __block __weak _ListenerTrampoline_6 weakSelfBlock = nil;
+  _ListenerTrampoline_6 strongSelfBlock = [^void(WKNavigationActionPolicy arg0, id arg1) {
+    @autoreleasepool {
+      _sqyd17_BlockArgs_d2nojr* args = [[_sqyd17_BlockArgs_d2nojr alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      args.arg1 = arg1;
+      ctx->invokeListenerPortBlock(port, (__bridge_retained void*)args);
+    }
+  } copy];
+  weakSelfBlock = strongSelfBlock;
+  return strongSelfBlock;
 }
 
-typedef NSAccessibilityUnits  (^_ProtocolTrampoline_14)(void * sel);
+typedef void  (^_BlockingTrampoline_6)(void * waiter, WKNavigationActionPolicy arg0, id arg1);
 __attribute__((visibility("default"))) __attribute__((used))
-NSAccessibilityUnits  _NativeLibrary_protocolTrampoline_1600k13(id target, void * sel) {
-  return ((_ProtocolTrampoline_14)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel);
-}
-
-typedef void  (^_ListenerTrampoline_6)(void * arg0, NSAccessibilityUnits arg1);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_6 _NativeLibrary_wrapListenerBlock_12prxo1(_ListenerTrampoline_6 block) NS_RETURNS_RETAINED {
-  return ^void(void * arg0, NSAccessibilityUnits arg1) {
-    objc_retainBlock(block);
-    block(arg0, arg1);
-  };
-}
-
-typedef void  (^_BlockingTrampoline_6)(void * waiter, void * arg0, NSAccessibilityUnits arg1);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_6 _NativeLibrary_wrapBlockingBlock_12prxo1(
-    _BlockingTrampoline_6 block, _BlockingTrampoline_6 listenerBlock,
-    DOBJC_Context* ctx) NS_RETURNS_RETAINED {
-  BLOCKING_BLOCK_IMPL(ctx, ^void(void * arg0, NSAccessibilityUnits arg1), {
-    objc_retainBlock(block);
-    block(nil, arg0, arg1);
+_ListenerTrampoline_6 _sqyd17_wrapBlockingBlock_d2nojr(int64_t port, DOBJC_Context* ctx,
+    void (*directInvoke)(void*)) NS_RETURNS_RETAINED {
+  BLOCKING_BLOCK_IMPL(ctx, _ListenerTrampoline_6, ^void(WKNavigationActionPolicy arg0, id arg1), {
+    @autoreleasepool {
+      _sqyd17_BlockArgs_d2nojr* args = [[_sqyd17_BlockArgs_d2nojr alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      args.arg1 = arg1;
+      directInvoke((__bridge_retained void*)args);
+    }
   }, {
-    objc_retainBlock(listenerBlock);
-    listenerBlock(waiter, arg0, arg1);
+    @autoreleasepool {
+      _sqyd17_BlockArgs_d2nojr* args = [[_sqyd17_BlockArgs_d2nojr alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      args.arg1 = arg1;
+      ctx->invokeBlockingPortBlock(port, (__bridge_retained void*)args, waiter);
+    }
   });
 }
 
-typedef void  (^_ProtocolTrampoline_15)(void * sel, NSAccessibilityUnits arg1);
+__attribute__((visibility("default")))
+@interface _sqyd17_BlockArgs_1a5qge : NSObject
+@property (copy) id block;
+@property WKNavigationResponsePolicy arg0;
+@end
+@implementation _sqyd17_BlockArgs_1a5qge
+@end
+
+typedef void  (^_ListenerTrampoline_7)(WKNavigationResponsePolicy arg0);
 __attribute__((visibility("default"))) __attribute__((used))
-void  _NativeLibrary_protocolTrampoline_12prxo1(id target, void * sel, NSAccessibilityUnits arg1) {
-  return ((_ProtocolTrampoline_15)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1);
+_ListenerTrampoline_7 _sqyd17_wrapListenerBlock_1a5qge(
+    int64_t port, DOBJC_Context* ctx) NS_RETURNS_RETAINED {
+  __block __weak _ListenerTrampoline_7 weakSelfBlock = nil;
+  _ListenerTrampoline_7 strongSelfBlock = [^void(WKNavigationResponsePolicy arg0) {
+    @autoreleasepool {
+      _sqyd17_BlockArgs_1a5qge* args = [[_sqyd17_BlockArgs_1a5qge alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      ctx->invokeListenerPortBlock(port, (__bridge_retained void*)args);
+    }
+  } copy];
+  weakSelfBlock = strongSelfBlock;
+  return strongSelfBlock;
 }
 
-typedef struct CGPoint  (^_ProtocolTrampoline_16)(void * sel, struct CGPoint arg1);
+typedef void  (^_BlockingTrampoline_7)(void * waiter, WKNavigationResponsePolicy arg0);
 __attribute__((visibility("default"))) __attribute__((used))
-struct CGPoint  _NativeLibrary_protocolTrampoline_loskaj(id target, void * sel, struct CGPoint arg1) {
-  return ((_ProtocolTrampoline_16)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1);
-}
-
-typedef struct CGSize  (^_ProtocolTrampoline_17)(void * sel, struct CGSize arg1);
-__attribute__((visibility("default"))) __attribute__((used))
-struct CGSize  _NativeLibrary_protocolTrampoline_zeon27(id target, void * sel, struct CGSize arg1) {
-  return ((_ProtocolTrampoline_17)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1);
-}
-
-typedef long  (^_ProtocolTrampoline_18)(void * sel);
-__attribute__((visibility("default"))) __attribute__((used))
-long  _NativeLibrary_protocolTrampoline_fai2e9(id target, void * sel) {
-  return ((_ProtocolTrampoline_18)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel);
-}
-
-typedef void  (^_ListenerTrampoline_7)(void * arg0, long arg1);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_7 _NativeLibrary_wrapListenerBlock_unr2j3(_ListenerTrampoline_7 block) NS_RETURNS_RETAINED {
-  return ^void(void * arg0, long arg1) {
-    objc_retainBlock(block);
-    block(arg0, arg1);
-  };
-}
-
-typedef void  (^_BlockingTrampoline_7)(void * waiter, void * arg0, long arg1);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_7 _NativeLibrary_wrapBlockingBlock_unr2j3(
-    _BlockingTrampoline_7 block, _BlockingTrampoline_7 listenerBlock,
-    DOBJC_Context* ctx) NS_RETURNS_RETAINED {
-  BLOCKING_BLOCK_IMPL(ctx, ^void(void * arg0, long arg1), {
-    objc_retainBlock(block);
-    block(nil, arg0, arg1);
+_ListenerTrampoline_7 _sqyd17_wrapBlockingBlock_1a5qge(int64_t port, DOBJC_Context* ctx,
+    void (*directInvoke)(void*)) NS_RETURNS_RETAINED {
+  BLOCKING_BLOCK_IMPL(ctx, _ListenerTrampoline_7, ^void(WKNavigationResponsePolicy arg0), {
+    @autoreleasepool {
+      _sqyd17_BlockArgs_1a5qge* args = [[_sqyd17_BlockArgs_1a5qge alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      directInvoke((__bridge_retained void*)args);
+    }
   }, {
-    objc_retainBlock(listenerBlock);
-    listenerBlock(waiter, arg0, arg1);
+    @autoreleasepool {
+      _sqyd17_BlockArgs_1a5qge* args = [[_sqyd17_BlockArgs_1a5qge alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      ctx->invokeBlockingPortBlock(port, (__bridge_retained void*)args, waiter);
+    }
   });
 }
 
-typedef void  (^_ProtocolTrampoline_19)(void * sel, long arg1);
+__attribute__((visibility("default")))
+@interface _sqyd17_BlockArgs_1s56lr9 : NSObject
+@property (copy) id block;
+@property BOOL arg0;
+@end
+@implementation _sqyd17_BlockArgs_1s56lr9
+@end
+
+typedef void  (^_ListenerTrampoline_8)(BOOL arg0);
 __attribute__((visibility("default"))) __attribute__((used))
-void  _NativeLibrary_protocolTrampoline_unr2j3(id target, void * sel, long arg1) {
-  return ((_ProtocolTrampoline_19)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1);
+_ListenerTrampoline_8 _sqyd17_wrapListenerBlock_1s56lr9(
+    int64_t port, DOBJC_Context* ctx) NS_RETURNS_RETAINED {
+  __block __weak _ListenerTrampoline_8 weakSelfBlock = nil;
+  _ListenerTrampoline_8 strongSelfBlock = [^void(BOOL arg0) {
+    @autoreleasepool {
+      _sqyd17_BlockArgs_1s56lr9* args = [[_sqyd17_BlockArgs_1s56lr9 alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      ctx->invokeListenerPortBlock(port, (__bridge_retained void*)args);
+    }
+  } copy];
+  weakSelfBlock = strongSelfBlock;
+  return strongSelfBlock;
 }
 
-typedef NSAccessibilityRulerMarkerType  (^_ProtocolTrampoline_20)(void * sel);
+typedef void  (^_BlockingTrampoline_8)(void * waiter, BOOL arg0);
 __attribute__((visibility("default"))) __attribute__((used))
-NSAccessibilityRulerMarkerType  _NativeLibrary_protocolTrampoline_1sop3vw(id target, void * sel) {
-  return ((_ProtocolTrampoline_20)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel);
-}
-
-typedef void  (^_ListenerTrampoline_8)(void * arg0, NSAccessibilityRulerMarkerType arg1);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_8 _NativeLibrary_wrapListenerBlock_w4u4pi(_ListenerTrampoline_8 block) NS_RETURNS_RETAINED {
-  return ^void(void * arg0, NSAccessibilityRulerMarkerType arg1) {
-    objc_retainBlock(block);
-    block(arg0, arg1);
-  };
-}
-
-typedef void  (^_BlockingTrampoline_8)(void * waiter, void * arg0, NSAccessibilityRulerMarkerType arg1);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_8 _NativeLibrary_wrapBlockingBlock_w4u4pi(
-    _BlockingTrampoline_8 block, _BlockingTrampoline_8 listenerBlock,
-    DOBJC_Context* ctx) NS_RETURNS_RETAINED {
-  BLOCKING_BLOCK_IMPL(ctx, ^void(void * arg0, NSAccessibilityRulerMarkerType arg1), {
-    objc_retainBlock(block);
-    block(nil, arg0, arg1);
+_ListenerTrampoline_8 _sqyd17_wrapBlockingBlock_1s56lr9(int64_t port, DOBJC_Context* ctx,
+    void (*directInvoke)(void*)) NS_RETURNS_RETAINED {
+  BLOCKING_BLOCK_IMPL(ctx, _ListenerTrampoline_8, ^void(BOOL arg0), {
+    @autoreleasepool {
+      _sqyd17_BlockArgs_1s56lr9* args = [[_sqyd17_BlockArgs_1s56lr9 alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      directInvoke((__bridge_retained void*)args);
+    }
   }, {
-    objc_retainBlock(listenerBlock);
-    listenerBlock(waiter, arg0, arg1);
+    @autoreleasepool {
+      _sqyd17_BlockArgs_1s56lr9* args = [[_sqyd17_BlockArgs_1s56lr9 alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      ctx->invokeBlockingPortBlock(port, (__bridge_retained void*)args, waiter);
+    }
   });
 }
 
-typedef void  (^_ProtocolTrampoline_21)(void * sel, NSAccessibilityRulerMarkerType arg1);
+__attribute__((visibility("default")))
+@interface _sqyd17_BlockArgs_18v1jvf : NSObject
+@property (copy) id block;
+@property void * arg0;
+@property (strong) id arg1;
+@end
+@implementation _sqyd17_BlockArgs_18v1jvf
+@end
+
+typedef void  (^_ListenerTrampoline_9)(void * arg0, id arg1);
 __attribute__((visibility("default"))) __attribute__((used))
-void  _NativeLibrary_protocolTrampoline_w4u4pi(id target, void * sel, NSAccessibilityRulerMarkerType arg1) {
-  return ((_ProtocolTrampoline_21)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1);
+_ListenerTrampoline_9 _sqyd17_wrapListenerBlock_18v1jvf(
+    int64_t port, DOBJC_Context* ctx) NS_RETURNS_RETAINED {
+  __block __weak _ListenerTrampoline_9 weakSelfBlock = nil;
+  _ListenerTrampoline_9 strongSelfBlock = [^void(void * arg0, id arg1) {
+    @autoreleasepool {
+      _sqyd17_BlockArgs_18v1jvf* args = [[_sqyd17_BlockArgs_18v1jvf alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      args.arg1 = arg1;
+      ctx->invokeListenerPortBlock(port, (__bridge_retained void*)args);
+    }
+  } copy];
+  weakSelfBlock = strongSelfBlock;
+  return strongSelfBlock;
 }
 
-typedef float  (^_ProtocolTrampoline_22)(void * sel);
+typedef void  (^_BlockingTrampoline_9)(void * waiter, void * arg0, id arg1);
 __attribute__((visibility("default"))) __attribute__((used))
-float  _NativeLibrary_protocolTrampoline_66c10j(id target, void * sel) {
-  return ((_ProtocolTrampoline_22)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel);
-}
-
-typedef void  (^_ListenerTrampoline_9)(void * arg0, float arg1);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_9 _NativeLibrary_wrapListenerBlock_1fcaigd(_ListenerTrampoline_9 block) NS_RETURNS_RETAINED {
-  return ^void(void * arg0, float arg1) {
-    objc_retainBlock(block);
-    block(arg0, arg1);
-  };
-}
-
-typedef void  (^_BlockingTrampoline_9)(void * waiter, void * arg0, float arg1);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_9 _NativeLibrary_wrapBlockingBlock_1fcaigd(
-    _BlockingTrampoline_9 block, _BlockingTrampoline_9 listenerBlock,
-    DOBJC_Context* ctx) NS_RETURNS_RETAINED {
-  BLOCKING_BLOCK_IMPL(ctx, ^void(void * arg0, float arg1), {
-    objc_retainBlock(block);
-    block(nil, arg0, arg1);
+_ListenerTrampoline_9 _sqyd17_wrapBlockingBlock_18v1jvf(int64_t port, DOBJC_Context* ctx,
+    void (*directInvoke)(void*)) NS_RETURNS_RETAINED {
+  BLOCKING_BLOCK_IMPL(ctx, _ListenerTrampoline_9, ^void(void * arg0, id arg1), {
+    @autoreleasepool {
+      _sqyd17_BlockArgs_18v1jvf* args = [[_sqyd17_BlockArgs_18v1jvf alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      args.arg1 = arg1;
+      directInvoke((__bridge_retained void*)args);
+    }
   }, {
-    objc_retainBlock(listenerBlock);
-    listenerBlock(waiter, arg0, arg1);
+    @autoreleasepool {
+      _sqyd17_BlockArgs_18v1jvf* args = [[_sqyd17_BlockArgs_18v1jvf alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      args.arg1 = arg1;
+      ctx->invokeBlockingPortBlock(port, (__bridge_retained void*)args, waiter);
+    }
   });
 }
 
-typedef void  (^_ProtocolTrampoline_23)(void * sel, float arg1);
+typedef void  (^_ProtocolTrampoline)(void * sel, id arg1);
 __attribute__((visibility("default"))) __attribute__((used))
-void  _NativeLibrary_protocolTrampoline_1fcaigd(id target, void * sel, float arg1) {
-  return ((_ProtocolTrampoline_23)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1);
+void  _sqyd17_protocolTrampoline_18v1jvf(id target, void * sel, id arg1) {
+  return ((_ProtocolTrampoline)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1);
 }
 
-typedef NSAccessibilitySortDirection  (^_ProtocolTrampoline_24)(void * sel);
+__attribute__((visibility("default")))
+@interface _sqyd17_BlockArgs_bklti2 : NSObject
+@property (copy) id block;
+@property void * arg0;
+@property (strong) id arg1;
+@property (strong) id arg2;
+@property (copy) id arg3;
+@end
+@implementation _sqyd17_BlockArgs_bklti2
+@end
+
+typedef void  (^_ListenerTrampoline_10)(void * arg0, id arg1, id arg2, id arg3);
 __attribute__((visibility("default"))) __attribute__((used))
-NSAccessibilitySortDirection  _NativeLibrary_protocolTrampoline_1gh8zj5(id target, void * sel) {
-  return ((_ProtocolTrampoline_24)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel);
+_ListenerTrampoline_10 _sqyd17_wrapListenerBlock_bklti2(
+    int64_t port, DOBJC_Context* ctx) NS_RETURNS_RETAINED {
+  __block __weak _ListenerTrampoline_10 weakSelfBlock = nil;
+  _ListenerTrampoline_10 strongSelfBlock = [^void(void * arg0, id arg1, id arg2, id arg3) {
+    @autoreleasepool {
+      _sqyd17_BlockArgs_bklti2* args = [[_sqyd17_BlockArgs_bklti2 alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      args.arg1 = arg1;
+      args.arg2 = arg2;
+      args.arg3 = arg3;
+      ctx->invokeListenerPortBlock(port, (__bridge_retained void*)args);
+    }
+  } copy];
+  weakSelfBlock = strongSelfBlock;
+  return strongSelfBlock;
 }
 
-typedef void  (^_ListenerTrampoline_10)(void * arg0, NSAccessibilitySortDirection arg1);
+typedef void  (^_BlockingTrampoline_10)(void * waiter, void * arg0, id arg1, id arg2, id arg3);
 __attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_10 _NativeLibrary_wrapListenerBlock_141m1k3(_ListenerTrampoline_10 block) NS_RETURNS_RETAINED {
-  return ^void(void * arg0, NSAccessibilitySortDirection arg1) {
-    objc_retainBlock(block);
-    block(arg0, arg1);
-  };
-}
-
-typedef void  (^_BlockingTrampoline_10)(void * waiter, void * arg0, NSAccessibilitySortDirection arg1);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_10 _NativeLibrary_wrapBlockingBlock_141m1k3(
-    _BlockingTrampoline_10 block, _BlockingTrampoline_10 listenerBlock,
-    DOBJC_Context* ctx) NS_RETURNS_RETAINED {
-  BLOCKING_BLOCK_IMPL(ctx, ^void(void * arg0, NSAccessibilitySortDirection arg1), {
-    objc_retainBlock(block);
-    block(nil, arg0, arg1);
+_ListenerTrampoline_10 _sqyd17_wrapBlockingBlock_bklti2(int64_t port, DOBJC_Context* ctx,
+    void (*directInvoke)(void*)) NS_RETURNS_RETAINED {
+  BLOCKING_BLOCK_IMPL(ctx, _ListenerTrampoline_10, ^void(void * arg0, id arg1, id arg2, id arg3), {
+    @autoreleasepool {
+      _sqyd17_BlockArgs_bklti2* args = [[_sqyd17_BlockArgs_bklti2 alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      args.arg1 = arg1;
+      args.arg2 = arg2;
+      args.arg3 = arg3;
+      directInvoke((__bridge_retained void*)args);
+    }
   }, {
-    objc_retainBlock(listenerBlock);
-    listenerBlock(waiter, arg0, arg1);
+    @autoreleasepool {
+      _sqyd17_BlockArgs_bklti2* args = [[_sqyd17_BlockArgs_bklti2 alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      args.arg1 = arg1;
+      args.arg2 = arg2;
+      args.arg3 = arg3;
+      ctx->invokeBlockingPortBlock(port, (__bridge_retained void*)args, waiter);
+    }
   });
 }
 
-typedef void  (^_ProtocolTrampoline_25)(void * sel, NSAccessibilitySortDirection arg1);
+typedef void  (^_ProtocolTrampoline_1)(void * sel, id arg1, id arg2, id arg3);
 __attribute__((visibility("default"))) __attribute__((used))
-void  _NativeLibrary_protocolTrampoline_141m1k3(id target, void * sel, NSAccessibilitySortDirection arg1) {
-  return ((_ProtocolTrampoline_25)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1);
+void  _sqyd17_protocolTrampoline_bklti2(id target, void * sel, id arg1, id arg2, id arg3) {
+  return ((_ProtocolTrampoline_1)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1, arg2, arg3);
 }
 
-typedef id  (^_ProtocolTrampoline_26)(void * sel, long arg1, long arg2);
+__attribute__((visibility("default")))
+@interface _sqyd17_BlockArgs_axwdf6 : NSObject
+@property (copy) id block;
+@property void * arg0;
+@property (strong) id arg1;
+@property (strong) id arg2;
+@property BOOL arg3;
+@property (copy) id arg4;
+@end
+@implementation _sqyd17_BlockArgs_axwdf6
+@end
+
+typedef void  (^_ListenerTrampoline_11)(void * arg0, id arg1, id arg2, BOOL arg3, id arg4);
 __attribute__((visibility("default"))) __attribute__((used))
-id  _NativeLibrary_protocolTrampoline_wrzr3t(id target, void * sel, long arg1, long arg2) {
-  return ((_ProtocolTrampoline_26)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1, arg2);
+_ListenerTrampoline_11 _sqyd17_wrapListenerBlock_axwdf6(
+    int64_t port, DOBJC_Context* ctx) NS_RETURNS_RETAINED {
+  __block __weak _ListenerTrampoline_11 weakSelfBlock = nil;
+  _ListenerTrampoline_11 strongSelfBlock = [^void(void * arg0, id arg1, id arg2, BOOL arg3, id arg4) {
+    @autoreleasepool {
+      _sqyd17_BlockArgs_axwdf6* args = [[_sqyd17_BlockArgs_axwdf6 alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      args.arg1 = arg1;
+      args.arg2 = arg2;
+      args.arg3 = arg3;
+      args.arg4 = arg4;
+      ctx->invokeListenerPortBlock(port, (__bridge_retained void*)args);
+    }
+  } copy];
+  weakSelfBlock = strongSelfBlock;
+  return strongSelfBlock;
 }
 
-typedef struct _NSRange  (^_ProtocolTrampoline_27)(void * sel);
+typedef void  (^_BlockingTrampoline_11)(void * waiter, void * arg0, id arg1, id arg2, BOOL arg3, id arg4);
 __attribute__((visibility("default"))) __attribute__((used))
-struct _NSRange  _NativeLibrary_protocolTrampoline_1mh5vs9(id target, void * sel) {
-  return ((_ProtocolTrampoline_27)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel);
-}
-
-typedef void  (^_ListenerTrampoline_11)(void * arg0, struct _NSRange arg1);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_11 _NativeLibrary_wrapListenerBlock_xpqfd7(_ListenerTrampoline_11 block) NS_RETURNS_RETAINED {
-  return ^void(void * arg0, struct _NSRange arg1) {
-    objc_retainBlock(block);
-    block(arg0, arg1);
-  };
-}
-
-typedef void  (^_BlockingTrampoline_11)(void * waiter, void * arg0, struct _NSRange arg1);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_11 _NativeLibrary_wrapBlockingBlock_xpqfd7(
-    _BlockingTrampoline_11 block, _BlockingTrampoline_11 listenerBlock,
-    DOBJC_Context* ctx) NS_RETURNS_RETAINED {
-  BLOCKING_BLOCK_IMPL(ctx, ^void(void * arg0, struct _NSRange arg1), {
-    objc_retainBlock(block);
-    block(nil, arg0, arg1);
+_ListenerTrampoline_11 _sqyd17_wrapBlockingBlock_axwdf6(int64_t port, DOBJC_Context* ctx,
+    void (*directInvoke)(void*)) NS_RETURNS_RETAINED {
+  BLOCKING_BLOCK_IMPL(ctx, _ListenerTrampoline_11, ^void(void * arg0, id arg1, id arg2, BOOL arg3, id arg4), {
+    @autoreleasepool {
+      _sqyd17_BlockArgs_axwdf6* args = [[_sqyd17_BlockArgs_axwdf6 alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      args.arg1 = arg1;
+      args.arg2 = arg2;
+      args.arg3 = arg3;
+      args.arg4 = arg4;
+      directInvoke((__bridge_retained void*)args);
+    }
   }, {
-    objc_retainBlock(listenerBlock);
-    listenerBlock(waiter, arg0, arg1);
+    @autoreleasepool {
+      _sqyd17_BlockArgs_axwdf6* args = [[_sqyd17_BlockArgs_axwdf6 alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      args.arg1 = arg1;
+      args.arg2 = arg2;
+      args.arg3 = arg3;
+      args.arg4 = arg4;
+      ctx->invokeBlockingPortBlock(port, (__bridge_retained void*)args, waiter);
+    }
   });
 }
 
-typedef void  (^_ProtocolTrampoline_28)(void * sel, struct _NSRange arg1);
+typedef void  (^_ProtocolTrampoline_2)(void * sel, id arg1, id arg2, BOOL arg3, id arg4);
 __attribute__((visibility("default"))) __attribute__((used))
-void  _NativeLibrary_protocolTrampoline_xpqfd7(id target, void * sel, struct _NSRange arg1) {
-  return ((_ProtocolTrampoline_28)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1);
+void  _sqyd17_protocolTrampoline_axwdf6(id target, void * sel, id arg1, id arg2, BOOL arg3, id arg4) {
+  return ((_ProtocolTrampoline_2)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1, arg2, arg3, arg4);
 }
 
-typedef id  (^_ProtocolTrampoline_29)(void * sel, struct _NSRange arg1);
+__attribute__((visibility("default")))
+@interface _sqyd17_BlockArgs_fjrv01 : NSObject
+@property (copy) id block;
+@property void * arg0;
+@property (strong) id arg1;
+@property (strong) id arg2;
+@end
+@implementation _sqyd17_BlockArgs_fjrv01
+@end
+
+typedef void  (^_ListenerTrampoline_12)(void * arg0, id arg1, id arg2);
 __attribute__((visibility("default"))) __attribute__((used))
-id  _NativeLibrary_protocolTrampoline_xzy3cf(id target, void * sel, struct _NSRange arg1) {
-  return ((_ProtocolTrampoline_29)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1);
+_ListenerTrampoline_12 _sqyd17_wrapListenerBlock_fjrv01(
+    int64_t port, DOBJC_Context* ctx) NS_RETURNS_RETAINED {
+  __block __weak _ListenerTrampoline_12 weakSelfBlock = nil;
+  _ListenerTrampoline_12 strongSelfBlock = [^void(void * arg0, id arg1, id arg2) {
+    @autoreleasepool {
+      _sqyd17_BlockArgs_fjrv01* args = [[_sqyd17_BlockArgs_fjrv01 alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      args.arg1 = arg1;
+      args.arg2 = arg2;
+      ctx->invokeListenerPortBlock(port, (__bridge_retained void*)args);
+    }
+  } copy];
+  weakSelfBlock = strongSelfBlock;
+  return strongSelfBlock;
 }
 
-typedef struct _NSRange  (^_ProtocolTrampoline_30)(void * sel, long arg1);
+typedef void  (^_BlockingTrampoline_12)(void * waiter, void * arg0, id arg1, id arg2);
 __attribute__((visibility("default"))) __attribute__((used))
-struct _NSRange  _NativeLibrary_protocolTrampoline_8h6smj(id target, void * sel, long arg1) {
-  return ((_ProtocolTrampoline_30)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1);
-}
-
-typedef struct _NSRange  (^_ProtocolTrampoline_31)(void * sel, struct CGPoint arg1);
-__attribute__((visibility("default"))) __attribute__((used))
-struct _NSRange  _NativeLibrary_protocolTrampoline_1lg7chq(id target, void * sel, struct CGPoint arg1) {
-  return ((_ProtocolTrampoline_31)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1);
-}
-
-typedef struct CGRect  (^_ProtocolTrampoline_32)(void * sel, struct _NSRange arg1);
-__attribute__((visibility("default"))) __attribute__((used))
-struct CGRect  _NativeLibrary_protocolTrampoline_ox7a80(id target, void * sel, struct _NSRange arg1) {
-  return ((_ProtocolTrampoline_32)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1);
-}
-
-typedef long  (^_ProtocolTrampoline_33)(void * sel, long arg1);
-__attribute__((visibility("default"))) __attribute__((used))
-long  _NativeLibrary_protocolTrampoline_1p78ubn(id target, void * sel, long arg1) {
-  return ((_ProtocolTrampoline_33)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1);
-}
-
-typedef BOOL  (^_ProtocolTrampoline_34)(void * sel, struct objc_selector * arg1);
-__attribute__((visibility("default"))) __attribute__((used))
-BOOL  _NativeLibrary_protocolTrampoline_w1e3k0(id target, void * sel, struct objc_selector * arg1) {
-  return ((_ProtocolTrampoline_34)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1);
-}
-
-typedef void  (^_ListenerTrampoline_12)(WKNavigationActionPolicy arg0);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_12 _NativeLibrary_wrapListenerBlock_108000h(_ListenerTrampoline_12 block) NS_RETURNS_RETAINED {
-  return ^void(WKNavigationActionPolicy arg0) {
-    objc_retainBlock(block);
-    block(arg0);
-  };
-}
-
-typedef void  (^_BlockingTrampoline_12)(void * waiter, WKNavigationActionPolicy arg0);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_12 _NativeLibrary_wrapBlockingBlock_108000h(
-    _BlockingTrampoline_12 block, _BlockingTrampoline_12 listenerBlock,
-    DOBJC_Context* ctx) NS_RETURNS_RETAINED {
-  BLOCKING_BLOCK_IMPL(ctx, ^void(WKNavigationActionPolicy arg0), {
-    objc_retainBlock(block);
-    block(nil, arg0);
+_ListenerTrampoline_12 _sqyd17_wrapBlockingBlock_fjrv01(int64_t port, DOBJC_Context* ctx,
+    void (*directInvoke)(void*)) NS_RETURNS_RETAINED {
+  BLOCKING_BLOCK_IMPL(ctx, _ListenerTrampoline_12, ^void(void * arg0, id arg1, id arg2), {
+    @autoreleasepool {
+      _sqyd17_BlockArgs_fjrv01* args = [[_sqyd17_BlockArgs_fjrv01 alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      args.arg1 = arg1;
+      args.arg2 = arg2;
+      directInvoke((__bridge_retained void*)args);
+    }
   }, {
-    objc_retainBlock(listenerBlock);
-    listenerBlock(waiter, arg0);
+    @autoreleasepool {
+      _sqyd17_BlockArgs_fjrv01* args = [[_sqyd17_BlockArgs_fjrv01 alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      args.arg1 = arg1;
+      args.arg2 = arg2;
+      ctx->invokeBlockingPortBlock(port, (__bridge_retained void*)args, waiter);
+    }
   });
 }
 
-typedef void  (^_ListenerTrampoline_13)(id arg0, id arg1);
+typedef void  (^_ProtocolTrampoline_3)(void * sel, id arg1, id arg2);
 __attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_13 _NativeLibrary_wrapListenerBlock_pfv6jd(_ListenerTrampoline_13 block) NS_RETURNS_RETAINED {
-  return ^void(id arg0, id arg1) {
-    objc_retainBlock(block);
-    block((__bridge id)(__bridge_retained void*)(arg0), (__bridge id)(__bridge_retained void*)(arg1));
-  };
+void  _sqyd17_protocolTrampoline_fjrv01(id target, void * sel, id arg1, id arg2) {
+  return ((_ProtocolTrampoline_3)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1, arg2);
 }
 
-typedef void  (^_BlockingTrampoline_13)(void * waiter, id arg0, id arg1);
+__attribute__((visibility("default")))
+@interface _sqyd17_BlockArgs_1tz5yf : NSObject
+@property (copy) id block;
+@property void * arg0;
+@property (strong) id arg1;
+@property (strong) id arg2;
+@property (strong) id arg3;
+@end
+@implementation _sqyd17_BlockArgs_1tz5yf
+@end
+
+typedef void  (^_ListenerTrampoline_13)(void * arg0, id arg1, id arg2, id arg3);
 __attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_13 _NativeLibrary_wrapBlockingBlock_pfv6jd(
-    _BlockingTrampoline_13 block, _BlockingTrampoline_13 listenerBlock,
-    DOBJC_Context* ctx) NS_RETURNS_RETAINED {
-  BLOCKING_BLOCK_IMPL(ctx, ^void(id arg0, id arg1), {
-    objc_retainBlock(block);
-    block(nil, (__bridge id)(__bridge_retained void*)(arg0), (__bridge id)(__bridge_retained void*)(arg1));
+_ListenerTrampoline_13 _sqyd17_wrapListenerBlock_1tz5yf(
+    int64_t port, DOBJC_Context* ctx) NS_RETURNS_RETAINED {
+  __block __weak _ListenerTrampoline_13 weakSelfBlock = nil;
+  _ListenerTrampoline_13 strongSelfBlock = [^void(void * arg0, id arg1, id arg2, id arg3) {
+    @autoreleasepool {
+      _sqyd17_BlockArgs_1tz5yf* args = [[_sqyd17_BlockArgs_1tz5yf alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      args.arg1 = arg1;
+      args.arg2 = arg2;
+      args.arg3 = arg3;
+      ctx->invokeListenerPortBlock(port, (__bridge_retained void*)args);
+    }
+  } copy];
+  weakSelfBlock = strongSelfBlock;
+  return strongSelfBlock;
+}
+
+typedef void  (^_BlockingTrampoline_13)(void * waiter, void * arg0, id arg1, id arg2, id arg3);
+__attribute__((visibility("default"))) __attribute__((used))
+_ListenerTrampoline_13 _sqyd17_wrapBlockingBlock_1tz5yf(int64_t port, DOBJC_Context* ctx,
+    void (*directInvoke)(void*)) NS_RETURNS_RETAINED {
+  BLOCKING_BLOCK_IMPL(ctx, _ListenerTrampoline_13, ^void(void * arg0, id arg1, id arg2, id arg3), {
+    @autoreleasepool {
+      _sqyd17_BlockArgs_1tz5yf* args = [[_sqyd17_BlockArgs_1tz5yf alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      args.arg1 = arg1;
+      args.arg2 = arg2;
+      args.arg3 = arg3;
+      directInvoke((__bridge_retained void*)args);
+    }
   }, {
-    objc_retainBlock(listenerBlock);
-    listenerBlock(waiter, (__bridge id)(__bridge_retained void*)(arg0), (__bridge id)(__bridge_retained void*)(arg1));
+    @autoreleasepool {
+      _sqyd17_BlockArgs_1tz5yf* args = [[_sqyd17_BlockArgs_1tz5yf alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      args.arg1 = arg1;
+      args.arg2 = arg2;
+      args.arg3 = arg3;
+      ctx->invokeBlockingPortBlock(port, (__bridge_retained void*)args, waiter);
+    }
   });
 }
 
-typedef void  (^_ListenerTrampoline_14)(void * arg0, id arg1, id arg2, id arg3);
+typedef void  (^_ProtocolTrampoline_4)(void * sel, id arg1, id arg2, id arg3);
 __attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_14 _NativeLibrary_wrapListenerBlock_bklti2(_ListenerTrampoline_14 block) NS_RETURNS_RETAINED {
-  return ^void(void * arg0, id arg1, id arg2, id arg3) {
-    objc_retainBlock(block);
-    block(arg0, (__bridge id)(__bridge_retained void*)(arg1), (__bridge id)(__bridge_retained void*)(arg2), objc_retainBlock(arg3));
-  };
+void  _sqyd17_protocolTrampoline_1tz5yf(id target, void * sel, id arg1, id arg2, id arg3) {
+  return ((_ProtocolTrampoline_4)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1, arg2, arg3);
 }
 
-typedef void  (^_BlockingTrampoline_14)(void * waiter, void * arg0, id arg1, id arg2, id arg3);
+__attribute__((visibility("default")))
+@interface _sqyd17_BlockArgs_xx612k : NSObject
+@property (copy) id block;
+@property void * arg0;
+@property (strong) id arg1;
+@property (strong) id arg2;
+@property (strong) id arg3;
+@property (copy) id arg4;
+@end
+@implementation _sqyd17_BlockArgs_xx612k
+@end
+
+typedef void  (^_ListenerTrampoline_14)(void * arg0, id arg1, id arg2, id arg3, id arg4);
 __attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_14 _NativeLibrary_wrapBlockingBlock_bklti2(
-    _BlockingTrampoline_14 block, _BlockingTrampoline_14 listenerBlock,
-    DOBJC_Context* ctx) NS_RETURNS_RETAINED {
-  BLOCKING_BLOCK_IMPL(ctx, ^void(void * arg0, id arg1, id arg2, id arg3), {
-    objc_retainBlock(block);
-    block(nil, arg0, (__bridge id)(__bridge_retained void*)(arg1), (__bridge id)(__bridge_retained void*)(arg2), objc_retainBlock(arg3));
+_ListenerTrampoline_14 _sqyd17_wrapListenerBlock_xx612k(
+    int64_t port, DOBJC_Context* ctx) NS_RETURNS_RETAINED {
+  __block __weak _ListenerTrampoline_14 weakSelfBlock = nil;
+  _ListenerTrampoline_14 strongSelfBlock = [^void(void * arg0, id arg1, id arg2, id arg3, id arg4) {
+    @autoreleasepool {
+      _sqyd17_BlockArgs_xx612k* args = [[_sqyd17_BlockArgs_xx612k alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      args.arg1 = arg1;
+      args.arg2 = arg2;
+      args.arg3 = arg3;
+      args.arg4 = arg4;
+      ctx->invokeListenerPortBlock(port, (__bridge_retained void*)args);
+    }
+  } copy];
+  weakSelfBlock = strongSelfBlock;
+  return strongSelfBlock;
+}
+
+typedef void  (^_BlockingTrampoline_14)(void * waiter, void * arg0, id arg1, id arg2, id arg3, id arg4);
+__attribute__((visibility("default"))) __attribute__((used))
+_ListenerTrampoline_14 _sqyd17_wrapBlockingBlock_xx612k(int64_t port, DOBJC_Context* ctx,
+    void (*directInvoke)(void*)) NS_RETURNS_RETAINED {
+  BLOCKING_BLOCK_IMPL(ctx, _ListenerTrampoline_14, ^void(void * arg0, id arg1, id arg2, id arg3, id arg4), {
+    @autoreleasepool {
+      _sqyd17_BlockArgs_xx612k* args = [[_sqyd17_BlockArgs_xx612k alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      args.arg1 = arg1;
+      args.arg2 = arg2;
+      args.arg3 = arg3;
+      args.arg4 = arg4;
+      directInvoke((__bridge_retained void*)args);
+    }
   }, {
-    objc_retainBlock(listenerBlock);
-    listenerBlock(waiter, arg0, (__bridge id)(__bridge_retained void*)(arg1), (__bridge id)(__bridge_retained void*)(arg2), objc_retainBlock(arg3));
+    @autoreleasepool {
+      _sqyd17_BlockArgs_xx612k* args = [[_sqyd17_BlockArgs_xx612k alloc] init];
+      args.block = weakSelfBlock;
+      args.arg0 = arg0;
+      args.arg1 = arg1;
+      args.arg2 = arg2;
+      args.arg3 = arg3;
+      args.arg4 = arg4;
+      ctx->invokeBlockingPortBlock(port, (__bridge_retained void*)args, waiter);
+    }
   });
 }
 
-typedef void  (^_ProtocolTrampoline_35)(void * sel, id arg1, id arg2, id arg3);
+typedef void  (^_ProtocolTrampoline_5)(void * sel, id arg1, id arg2, id arg3, id arg4);
 __attribute__((visibility("default"))) __attribute__((used))
-void  _NativeLibrary_protocolTrampoline_bklti2(id target, void * sel, id arg1, id arg2, id arg3) {
-  return ((_ProtocolTrampoline_35)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1, arg2, arg3);
+void  _sqyd17_protocolTrampoline_xx612k(id target, void * sel, id arg1, id arg2, id arg3, id arg4) {
+  return ((_ProtocolTrampoline_5)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1, arg2, arg3, arg4);
 }
 
-typedef void  (^_ListenerTrampoline_15)(WKNavigationActionPolicy arg0, id arg1);
 __attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_15 _NativeLibrary_wrapListenerBlock_d2nojr(_ListenerTrampoline_15 block) NS_RETURNS_RETAINED {
-  return ^void(WKNavigationActionPolicy arg0, id arg1) {
-    objc_retainBlock(block);
-    block(arg0, (__bridge id)(__bridge_retained void*)(arg1));
-  };
-}
-
-typedef void  (^_BlockingTrampoline_15)(void * waiter, WKNavigationActionPolicy arg0, id arg1);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_15 _NativeLibrary_wrapBlockingBlock_d2nojr(
-    _BlockingTrampoline_15 block, _BlockingTrampoline_15 listenerBlock,
-    DOBJC_Context* ctx) NS_RETURNS_RETAINED {
-  BLOCKING_BLOCK_IMPL(ctx, ^void(WKNavigationActionPolicy arg0, id arg1), {
-    objc_retainBlock(block);
-    block(nil, arg0, (__bridge id)(__bridge_retained void*)(arg1));
-  }, {
-    objc_retainBlock(listenerBlock);
-    listenerBlock(waiter, arg0, (__bridge id)(__bridge_retained void*)(arg1));
-  });
-}
-
-typedef void  (^_ListenerTrampoline_16)(void);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_16 _NativeLibrary_wrapListenerBlock_1pl9qdv(_ListenerTrampoline_16 block) NS_RETURNS_RETAINED {
-  return ^void() {
-    objc_retainBlock(block);
-    block();
-  };
-}
-
-typedef void  (^_BlockingTrampoline_16)(void * waiter);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_16 _NativeLibrary_wrapBlockingBlock_1pl9qdv(
-    _BlockingTrampoline_16 block, _BlockingTrampoline_16 listenerBlock,
-    DOBJC_Context* ctx) NS_RETURNS_RETAINED {
-  BLOCKING_BLOCK_IMPL(ctx, ^void(), {
-    objc_retainBlock(block);
-    block(nil);
-  }, {
-    objc_retainBlock(listenerBlock);
-    listenerBlock(waiter);
-  });
-}
-
-typedef void  (^_ListenerTrampoline_17)(void * arg0, id arg1, id arg2, id arg3, id arg4);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_17 _NativeLibrary_wrapListenerBlock_xx612k(_ListenerTrampoline_17 block) NS_RETURNS_RETAINED {
-  return ^void(void * arg0, id arg1, id arg2, id arg3, id arg4) {
-    objc_retainBlock(block);
-    block(arg0, (__bridge id)(__bridge_retained void*)(arg1), (__bridge id)(__bridge_retained void*)(arg2), (__bridge id)(__bridge_retained void*)(arg3), objc_retainBlock(arg4));
-  };
-}
-
-typedef void  (^_BlockingTrampoline_17)(void * waiter, void * arg0, id arg1, id arg2, id arg3, id arg4);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_17 _NativeLibrary_wrapBlockingBlock_xx612k(
-    _BlockingTrampoline_17 block, _BlockingTrampoline_17 listenerBlock,
-    DOBJC_Context* ctx) NS_RETURNS_RETAINED {
-  BLOCKING_BLOCK_IMPL(ctx, ^void(void * arg0, id arg1, id arg2, id arg3, id arg4), {
-    objc_retainBlock(block);
-    block(nil, arg0, (__bridge id)(__bridge_retained void*)(arg1), (__bridge id)(__bridge_retained void*)(arg2), (__bridge id)(__bridge_retained void*)(arg3), objc_retainBlock(arg4));
-  }, {
-    objc_retainBlock(listenerBlock);
-    listenerBlock(waiter, arg0, (__bridge id)(__bridge_retained void*)(arg1), (__bridge id)(__bridge_retained void*)(arg2), (__bridge id)(__bridge_retained void*)(arg3), objc_retainBlock(arg4));
-  });
-}
-
-typedef void  (^_ProtocolTrampoline_36)(void * sel, id arg1, id arg2, id arg3, id arg4);
-__attribute__((visibility("default"))) __attribute__((used))
-void  _NativeLibrary_protocolTrampoline_xx612k(id target, void * sel, id arg1, id arg2, id arg3, id arg4) {
-  return ((_ProtocolTrampoline_36)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1, arg2, arg3, arg4);
-}
-
-typedef void  (^_ListenerTrampoline_18)(WKNavigationResponsePolicy arg0);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_18 _NativeLibrary_wrapListenerBlock_1a5qge(_ListenerTrampoline_18 block) NS_RETURNS_RETAINED {
-  return ^void(WKNavigationResponsePolicy arg0) {
-    objc_retainBlock(block);
-    block(arg0);
-  };
-}
-
-typedef void  (^_BlockingTrampoline_18)(void * waiter, WKNavigationResponsePolicy arg0);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_18 _NativeLibrary_wrapBlockingBlock_1a5qge(
-    _BlockingTrampoline_18 block, _BlockingTrampoline_18 listenerBlock,
-    DOBJC_Context* ctx) NS_RETURNS_RETAINED {
-  BLOCKING_BLOCK_IMPL(ctx, ^void(WKNavigationResponsePolicy arg0), {
-    objc_retainBlock(block);
-    block(nil, arg0);
-  }, {
-    objc_retainBlock(listenerBlock);
-    listenerBlock(waiter, arg0);
-  });
-}
-
-typedef void  (^_ListenerTrampoline_19)(void * arg0, id arg1, id arg2);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_19 _NativeLibrary_wrapListenerBlock_fjrv01(_ListenerTrampoline_19 block) NS_RETURNS_RETAINED {
-  return ^void(void * arg0, id arg1, id arg2) {
-    objc_retainBlock(block);
-    block(arg0, (__bridge id)(__bridge_retained void*)(arg1), (__bridge id)(__bridge_retained void*)(arg2));
-  };
-}
-
-typedef void  (^_BlockingTrampoline_19)(void * waiter, void * arg0, id arg1, id arg2);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_19 _NativeLibrary_wrapBlockingBlock_fjrv01(
-    _BlockingTrampoline_19 block, _BlockingTrampoline_19 listenerBlock,
-    DOBJC_Context* ctx) NS_RETURNS_RETAINED {
-  BLOCKING_BLOCK_IMPL(ctx, ^void(void * arg0, id arg1, id arg2), {
-    objc_retainBlock(block);
-    block(nil, arg0, (__bridge id)(__bridge_retained void*)(arg1), (__bridge id)(__bridge_retained void*)(arg2));
-  }, {
-    objc_retainBlock(listenerBlock);
-    listenerBlock(waiter, arg0, (__bridge id)(__bridge_retained void*)(arg1), (__bridge id)(__bridge_retained void*)(arg2));
-  });
-}
-
-typedef void  (^_ProtocolTrampoline_37)(void * sel, id arg1, id arg2);
-__attribute__((visibility("default"))) __attribute__((used))
-void  _NativeLibrary_protocolTrampoline_fjrv01(id target, void * sel, id arg1, id arg2) {
-  return ((_ProtocolTrampoline_37)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1, arg2);
-}
-
-typedef void  (^_ListenerTrampoline_20)(void * arg0, id arg1, id arg2, id arg3);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_20 _NativeLibrary_wrapListenerBlock_1tz5yf(_ListenerTrampoline_20 block) NS_RETURNS_RETAINED {
-  return ^void(void * arg0, id arg1, id arg2, id arg3) {
-    objc_retainBlock(block);
-    block(arg0, (__bridge id)(__bridge_retained void*)(arg1), (__bridge id)(__bridge_retained void*)(arg2), (__bridge id)(__bridge_retained void*)(arg3));
-  };
-}
-
-typedef void  (^_BlockingTrampoline_20)(void * waiter, void * arg0, id arg1, id arg2, id arg3);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_20 _NativeLibrary_wrapBlockingBlock_1tz5yf(
-    _BlockingTrampoline_20 block, _BlockingTrampoline_20 listenerBlock,
-    DOBJC_Context* ctx) NS_RETURNS_RETAINED {
-  BLOCKING_BLOCK_IMPL(ctx, ^void(void * arg0, id arg1, id arg2, id arg3), {
-    objc_retainBlock(block);
-    block(nil, arg0, (__bridge id)(__bridge_retained void*)(arg1), (__bridge id)(__bridge_retained void*)(arg2), (__bridge id)(__bridge_retained void*)(arg3));
-  }, {
-    objc_retainBlock(listenerBlock);
-    listenerBlock(waiter, arg0, (__bridge id)(__bridge_retained void*)(arg1), (__bridge id)(__bridge_retained void*)(arg2), (__bridge id)(__bridge_retained void*)(arg3));
-  });
-}
-
-typedef void  (^_ProtocolTrampoline_38)(void * sel, id arg1, id arg2, id arg3);
-__attribute__((visibility("default"))) __attribute__((used))
-void  _NativeLibrary_protocolTrampoline_1tz5yf(id target, void * sel, id arg1, id arg2, id arg3) {
-  return ((_ProtocolTrampoline_38)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1, arg2, arg3);
-}
-
-typedef void  (^_ListenerTrampoline_21)(NSURLSessionAuthChallengeDisposition arg0, id arg1);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_21 _NativeLibrary_wrapListenerBlock_n8yd09(_ListenerTrampoline_21 block) NS_RETURNS_RETAINED {
-  return ^void(NSURLSessionAuthChallengeDisposition arg0, id arg1) {
-    objc_retainBlock(block);
-    block(arg0, (__bridge id)(__bridge_retained void*)(arg1));
-  };
-}
-
-typedef void  (^_BlockingTrampoline_21)(void * waiter, NSURLSessionAuthChallengeDisposition arg0, id arg1);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_21 _NativeLibrary_wrapBlockingBlock_n8yd09(
-    _BlockingTrampoline_21 block, _BlockingTrampoline_21 listenerBlock,
-    DOBJC_Context* ctx) NS_RETURNS_RETAINED {
-  BLOCKING_BLOCK_IMPL(ctx, ^void(NSURLSessionAuthChallengeDisposition arg0, id arg1), {
-    objc_retainBlock(block);
-    block(nil, arg0, (__bridge id)(__bridge_retained void*)(arg1));
-  }, {
-    objc_retainBlock(listenerBlock);
-    listenerBlock(waiter, arg0, (__bridge id)(__bridge_retained void*)(arg1));
-  });
-}
-
-typedef void  (^_ListenerTrampoline_22)(BOOL arg0);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_22 _NativeLibrary_wrapListenerBlock_1s56lr9(_ListenerTrampoline_22 block) NS_RETURNS_RETAINED {
-  return ^void(BOOL arg0) {
-    objc_retainBlock(block);
-    block(arg0);
-  };
-}
-
-typedef void  (^_BlockingTrampoline_22)(void * waiter, BOOL arg0);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_22 _NativeLibrary_wrapBlockingBlock_1s56lr9(
-    _BlockingTrampoline_22 block, _BlockingTrampoline_22 listenerBlock,
-    DOBJC_Context* ctx) NS_RETURNS_RETAINED {
-  BLOCKING_BLOCK_IMPL(ctx, ^void(BOOL arg0), {
-    objc_retainBlock(block);
-    block(nil, arg0);
-  }, {
-    objc_retainBlock(listenerBlock);
-    listenerBlock(waiter, arg0);
-  });
-}
-
-typedef void  (^_ListenerTrampoline_23)(void * arg0, id arg1, id arg2, BOOL arg3, id arg4);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_23 _NativeLibrary_wrapListenerBlock_axwdf6(_ListenerTrampoline_23 block) NS_RETURNS_RETAINED {
-  return ^void(void * arg0, id arg1, id arg2, BOOL arg3, id arg4) {
-    objc_retainBlock(block);
-    block(arg0, (__bridge id)(__bridge_retained void*)(arg1), (__bridge id)(__bridge_retained void*)(arg2), arg3, objc_retainBlock(arg4));
-  };
-}
-
-typedef void  (^_BlockingTrampoline_23)(void * waiter, void * arg0, id arg1, id arg2, BOOL arg3, id arg4);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_23 _NativeLibrary_wrapBlockingBlock_axwdf6(
-    _BlockingTrampoline_23 block, _BlockingTrampoline_23 listenerBlock,
-    DOBJC_Context* ctx) NS_RETURNS_RETAINED {
-  BLOCKING_BLOCK_IMPL(ctx, ^void(void * arg0, id arg1, id arg2, BOOL arg3, id arg4), {
-    objc_retainBlock(block);
-    block(nil, arg0, (__bridge id)(__bridge_retained void*)(arg1), (__bridge id)(__bridge_retained void*)(arg2), arg3, objc_retainBlock(arg4));
-  }, {
-    objc_retainBlock(listenerBlock);
-    listenerBlock(waiter, arg0, (__bridge id)(__bridge_retained void*)(arg1), (__bridge id)(__bridge_retained void*)(arg2), arg3, objc_retainBlock(arg4));
-  });
-}
-
-typedef void  (^_ProtocolTrampoline_39)(void * sel, id arg1, id arg2, BOOL arg3, id arg4);
-__attribute__((visibility("default"))) __attribute__((used))
-void  _NativeLibrary_protocolTrampoline_axwdf6(id target, void * sel, id arg1, id arg2, BOOL arg3, id arg4) {
-  return ((_ProtocolTrampoline_39)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1, arg2, arg3, arg4);
-}
-
-Protocol* _NativeLibrary_WKNavigationDelegate(void) { return @protocol(WKNavigationDelegate); }
-
-typedef void  (^_ListenerTrampoline_24)(WKMediaPlaybackState arg0);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_24 _NativeLibrary_wrapListenerBlock_19s8ne9(_ListenerTrampoline_24 block) NS_RETURNS_RETAINED {
-  return ^void(WKMediaPlaybackState arg0) {
-    objc_retainBlock(block);
-    block(arg0);
-  };
-}
-
-typedef void  (^_BlockingTrampoline_24)(void * waiter, WKMediaPlaybackState arg0);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_24 _NativeLibrary_wrapBlockingBlock_19s8ne9(
-    _BlockingTrampoline_24 block, _BlockingTrampoline_24 listenerBlock,
-    DOBJC_Context* ctx) NS_RETURNS_RETAINED {
-  BLOCKING_BLOCK_IMPL(ctx, ^void(WKMediaPlaybackState arg0), {
-    objc_retainBlock(block);
-    block(nil, arg0);
-  }, {
-    objc_retainBlock(listenerBlock);
-    listenerBlock(waiter, arg0);
-  });
-}
-
-typedef void  (^_ListenerTrampoline_25)(id arg0);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_25 _NativeLibrary_wrapListenerBlock_xtuoz7(_ListenerTrampoline_25 block) NS_RETURNS_RETAINED {
-  return ^void(id arg0) {
-    objc_retainBlock(block);
-    block((__bridge id)(__bridge_retained void*)(arg0));
-  };
-}
-
-typedef void  (^_BlockingTrampoline_25)(void * waiter, id arg0);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_25 _NativeLibrary_wrapBlockingBlock_xtuoz7(
-    _BlockingTrampoline_25 block, _BlockingTrampoline_25 listenerBlock,
-    DOBJC_Context* ctx) NS_RETURNS_RETAINED {
-  BLOCKING_BLOCK_IMPL(ctx, ^void(id arg0), {
-    objc_retainBlock(block);
-    block(nil, (__bridge id)(__bridge_retained void*)(arg0));
-  }, {
-    objc_retainBlock(listenerBlock);
-    listenerBlock(waiter, (__bridge id)(__bridge_retained void*)(arg0));
-  });
-}
-
-typedef id  (^_ProtocolTrampoline_40)(void * sel, unsigned long arg1, struct _NSRange * arg2, BOOL * arg3);
-__attribute__((visibility("default"))) __attribute__((used))
-id  _NativeLibrary_protocolTrampoline_19qfjta(id target, void * sel, unsigned long arg1, struct _NSRange * arg2, BOOL * arg3) {
-  return ((_ProtocolTrampoline_40)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1, arg2, arg3);
-}
-
-typedef unsigned long  (^_ProtocolTrampoline_41)(void * sel);
-__attribute__((visibility("default"))) __attribute__((used))
-unsigned long  _NativeLibrary_protocolTrampoline_1ckyi24(id target, void * sel) {
-  return ((_ProtocolTrampoline_41)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel);
-}
-
-typedef BOOL  (^_ProtocolTrampoline_42)(void * sel, id arg1, id arg2);
-__attribute__((visibility("default"))) __attribute__((used))
-BOOL  _NativeLibrary_protocolTrampoline_2n06mv(id target, void * sel, id arg1, id arg2) {
-  return ((_ProtocolTrampoline_42)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1, arg2);
-}
-
-typedef void  (^_ListenerTrampoline_26)(void * arg0, struct _NSRange arg1, id arg2);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_26 _NativeLibrary_wrapListenerBlock_1f6txb5(_ListenerTrampoline_26 block) NS_RETURNS_RETAINED {
-  return ^void(void * arg0, struct _NSRange arg1, id arg2) {
-    objc_retainBlock(block);
-    block(arg0, arg1, (__bridge id)(__bridge_retained void*)(arg2));
-  };
-}
-
-typedef void  (^_BlockingTrampoline_26)(void * waiter, void * arg0, struct _NSRange arg1, id arg2);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_26 _NativeLibrary_wrapBlockingBlock_1f6txb5(
-    _BlockingTrampoline_26 block, _BlockingTrampoline_26 listenerBlock,
-    DOBJC_Context* ctx) NS_RETURNS_RETAINED {
-  BLOCKING_BLOCK_IMPL(ctx, ^void(void * arg0, struct _NSRange arg1, id arg2), {
-    objc_retainBlock(block);
-    block(nil, arg0, arg1, (__bridge id)(__bridge_retained void*)(arg2));
-  }, {
-    objc_retainBlock(listenerBlock);
-    listenerBlock(waiter, arg0, arg1, (__bridge id)(__bridge_retained void*)(arg2));
-  });
-}
-
-typedef void  (^_ProtocolTrampoline_43)(void * sel, struct _NSRange arg1, id arg2);
-__attribute__((visibility("default"))) __attribute__((used))
-void  _NativeLibrary_protocolTrampoline_1f6txb5(id target, void * sel, struct _NSRange arg1, id arg2) {
-  return ((_ProtocolTrampoline_43)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1, arg2);
-}
-
-typedef void  (^_ListenerTrampoline_27)(void * arg0);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_27 _NativeLibrary_wrapListenerBlock_ovsamd(_ListenerTrampoline_27 block) NS_RETURNS_RETAINED {
-  return ^void(void * arg0) {
-    objc_retainBlock(block);
-    block(arg0);
-  };
-}
-
-typedef void  (^_BlockingTrampoline_27)(void * waiter, void * arg0);
-__attribute__((visibility("default"))) __attribute__((used))
-_ListenerTrampoline_27 _NativeLibrary_wrapBlockingBlock_ovsamd(
-    _BlockingTrampoline_27 block, _BlockingTrampoline_27 listenerBlock,
-    DOBJC_Context* ctx) NS_RETURNS_RETAINED {
-  BLOCKING_BLOCK_IMPL(ctx, ^void(void * arg0), {
-    objc_retainBlock(block);
-    block(nil, arg0);
-  }, {
-    objc_retainBlock(listenerBlock);
-    listenerBlock(waiter, arg0);
-  });
-}
-
-typedef void  (^_ProtocolTrampoline_44)(void * sel);
-__attribute__((visibility("default"))) __attribute__((used))
-void  _NativeLibrary_protocolTrampoline_ovsamd(id target, void * sel) {
-  return ((_ProtocolTrampoline_44)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel);
-}
-
-typedef id  (^_ProtocolTrampoline_45)(void * sel, unsigned long arg1, struct _NSRange * arg2);
-__attribute__((visibility("default"))) __attribute__((used))
-id  _NativeLibrary_protocolTrampoline_vt1y0w(id target, void * sel, unsigned long arg1, struct _NSRange * arg2) {
-  return ((_ProtocolTrampoline_45)((id (*)(id, SEL, SEL))objc_msgSend)(target, @selector(getDOBJCDartProtocolMethodForSelector:), sel))(sel, arg1, arg2);
-}
+Protocol* _sqyd17_WKNavigationDelegate(void) { return @protocol(WKNavigationDelegate); }
 #undef BLOCKING_BLOCK_IMPL
 
 #pragma clang diagnostic pop

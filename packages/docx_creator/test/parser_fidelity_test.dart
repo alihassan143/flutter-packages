@@ -81,9 +81,36 @@ void main() {
 
       final context = ReaderContext(Archive());
       final parser = InlineParser(context);
-      final run = parser.parseRun(xml.rootElement);
+      final run = parser.parseRun(xml.rootElement).single;
 
       expect((run as DocxText).content, ' Footnotes ');
+    });
+
+    test(
+        'InlineParser reads every w:t/w:br in a run, not just the first text '
+        'or the mere presence of a break', () {
+      // Our own exporter writes exactly this shape for a multi-line code
+      // block: one run, one shared w:rPr, alternating w:t/w:br pairs.
+      final xml = XmlDocument.parse('''
+        <w:r xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+          <w:t>line one</w:t>
+          <w:br/>
+          <w:t>line two</w:t>
+          <w:br/>
+          <w:t>line three</w:t>
+        </w:r>
+      ''');
+
+      final context = ReaderContext(Archive());
+      final parser = InlineParser(context);
+      final run = parser.parseRun(xml.rootElement);
+
+      expect(run.length, 5);
+      expect((run[0] as DocxText).content, 'line one');
+      expect(run[1], isA<DocxLineBreak>());
+      expect((run[2] as DocxText).content, 'line two');
+      expect(run[3], isA<DocxLineBreak>());
+      expect((run[4] as DocxText).content, 'line three');
     });
   });
 }

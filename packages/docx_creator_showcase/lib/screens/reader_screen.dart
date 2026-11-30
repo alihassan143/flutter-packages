@@ -26,20 +26,16 @@ class _ReaderScreenState extends State<ReaderScreen> {
       _error = null;
     });
     try {
-      final result = await FilePicker.platform.pickFiles(
-        withData: true,
+      final result = await FilePicker.pickFile(
         type: FileType.custom,
         allowedExtensions: extensions,
       );
-      if (result == null || result.files.isEmpty) {
+      if (result == null || result.path == null || result.path!.isEmpty) {
         setState(() => _loading = false);
         return;
       }
-      final file = result.files.first;
-      final bytes = file.bytes;
-      if (bytes == null) {
-        throw StateError('No bytes returned for the selected file.');
-      }
+      final file = result;
+      final bytes = await file.readAsBytes();
 
       final DocxBuiltDocument doc;
       if (file.extension?.toLowerCase() == 'pdf') {
@@ -95,27 +91,30 @@ class _ReaderScreenState extends State<ReaderScreen> {
               if (_loading) ...[
                 const SizedBox(width: 16),
                 const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2)),
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
               ],
             ],
           ),
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child:
-                  Text(_error!, style: const TextStyle(color: Colors.red)),
+              child: Text(_error!, style: const TextStyle(color: Colors.red)),
             ),
           const SizedBox(height: 12),
           Expanded(
             child: _document == null
                 ? const Center(
-                    child: Text('Upload a file above to see it rendered.'))
+                    child: Text('Upload a file above to see it rendered.'),
+                  )
                 : DocPreviewPanel(
                     document: _document!,
-                    fileBaseName: (_loadedFileName ?? 'uploaded')
-                        .replaceAll(RegExp(r'\.[^.]+$'), ''),
+                    fileBaseName: (_loadedFileName ?? 'uploaded').replaceAll(
+                      RegExp(r'\.[^.]+$'),
+                      '',
+                    ),
                   ),
           ),
         ],

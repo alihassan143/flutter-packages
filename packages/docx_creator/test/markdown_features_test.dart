@@ -77,5 +77,29 @@ void main() {
       expect(row1CellText.content, 'Cell 1');
       expect(row1CellText.fontWeight, DocxFontWeight.normal);
     });
+
+    test('Fenced code block survives a DOCX export/read round-trip',
+        () async {
+      // A multi-line fenced code block parses into one DocxParagraph.code
+      // whose single DocxText has embedded newlines; the exporter splits
+      // those into w:t/w:br pairs sharing one run. Reading that run back
+      // used to collapse to a single DocxLineBreak, losing every line.
+      final md = '```\nline one\nline two\nline three\n```';
+      final nodes = await MarkdownParser.parse(md);
+
+      expect(nodes.length, 1);
+      final codeParagraph = nodes.first as DocxParagraph;
+      expect(codeParagraph.shadingFill, 'F5F5F5');
+
+      final doc = DocxBuiltDocument(elements: [codeParagraph]);
+      final bytes = await DocxExporter().exportToBytes(doc);
+      final readDoc = await DocxReader.loadFromBytes(bytes);
+
+      final readParagraph = readDoc.elements.whereType<DocxParagraph>().first;
+      expect(readParagraph.shadingFill, 'F5F5F5');
+      final texts = readParagraph.children.whereType<DocxText>();
+      expect(texts.map((t) => t.content).toList(),
+          ['line one', 'line two', 'line three']);
+    });
   });
 }
