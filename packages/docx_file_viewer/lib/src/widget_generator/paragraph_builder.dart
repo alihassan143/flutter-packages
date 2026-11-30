@@ -1071,8 +1071,15 @@ class ParagraphBuilder {
     // OS-level text selection stays on DropCapText/SelectableText.rich for
     // now - same guard as the non-drop-cap paragraph path above (see
     // _buildNativeParagraph's flushBuffer), for the same reason: the custom
-    // render core below doesn't do its own selection UI yet.
-    if (config.enableSelection) {
+    // render core below doesn't do its own selection UI yet. Also falls back
+    // here whenever the rest-of-paragraph contains a WidgetSpan (an inline
+    // image/shape/math, or bordered text - see buildInlineSpans/DocxText's
+    // border handling): DocxDropCapRenderWidget strips WidgetSpans rather
+    // than crash on the fixed-vs-sliced-children mismatch they'd otherwise
+    // cause (see that class's doc comment), which would silently drop that
+    // content instead of rendering it - DropCapText doesn't have the same
+    // limitation.
+    if (config.enableSelection || containsWidgetSpan(fullTextSpan)) {
       final painter = TextPainter(
         text: TextSpan(text: dropCap.letter, style: dropCapStyle),
         textDirection: TextDirection.ltr,

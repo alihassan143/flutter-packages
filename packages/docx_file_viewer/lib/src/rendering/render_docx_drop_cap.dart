@@ -114,8 +114,14 @@ class RenderDocxDropCap extends RenderBox
 
     final fullSpan = _text;
 
-    var charIndexEnd = fullSpan.toPlainText().length;
-    if (_dropCapLines > 0) {
+    // A glyph at least as wide as the paragraph leaves no room for a narrow
+    // column at all - send every bit of body text straight to the full-width
+    // remainder below rather than let the measurer below (which only checks
+    // whether text overflows `dropCapLines` lines, not whether that width is
+    // literally zero) decide a short body "fits" in a column with no width
+    // to actually show it in.
+    var charIndexEnd = boundsWidth > 0 ? fullSpan.toPlainText().length : 0;
+    if (_dropCapLines > 0 && boundsWidth > 0) {
       // This measurer only needs text metrics (line height, character
       // offsets), never paints or sizes any inline widget - but
       // TextPainter.layout asserts a placeholder-dimensions entry per

@@ -93,5 +93,46 @@ void main() {
       expect(hasRestOfParagraph, isTrue,
           reason: 'Should find rest of paragraph text in RichText widgets');
     });
+
+    testWidgets(
+        'buildDropCap falls back to DropCapText (selection off) when the '
+        'rest-of-paragraph has a WidgetSpan, e.g. bordered text',
+        (tester) async {
+      final dropCap = DocxDropCap(
+        letter: 'D',
+        lines: 3,
+        restOfParagraph: [
+          DocxText(
+            'rop caps can contain bordered text.',
+            textBorder: const DocxBorderSide(),
+          ),
+        ],
+      );
+
+      final builder = ParagraphBuilder(
+        config: const DocxViewConfig(enableSelection: false),
+        theme: DocxViewTheme.light(),
+        docxTheme: DocxTheme.empty(),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 400,
+              child: builder.buildDropCap(dropCap),
+            ),
+          ),
+        ),
+      );
+
+      // DocxDropCapRenderWidget strips WidgetSpans (see its doc comment),
+      // which would silently drop this bordered text - DropCapText doesn't
+      // have that limitation, so bordered rest-of-paragraph text must fall
+      // back to it even with selection off.
+      expect(find.byType(DropCapText), findsOneWidget);
+      expect(find.byType(DocxDropCapRenderWidget), findsNothing);
+      expect(find.text('rop caps can contain bordered text.'), findsOneWidget);
+    });
   });
 }

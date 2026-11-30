@@ -134,6 +134,44 @@ void main() {
     });
 
     testWidgets(
+        'a glyph at least as wide as the column sends all body text to the '
+        'remainder instead of hiding it in a zero-width narrow column',
+        (tester) async {
+      final key = GlobalKey();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 60,
+              child: DocxDropCapRenderWidget(
+                key: key,
+                capLetter: 'D',
+                // Large enough that capWidth >= the 60px column width.
+                capStyle: const TextStyle(fontSize: 80, fontWeight: FontWeight.bold),
+                // Short enough to fit within dropCapLines lines even at
+                // boundsWidth 0, which is exactly what would have let it
+                // get assigned to the narrow (invisible) column pre-fix.
+                text: const TextSpan(text: 'Hi'),
+                dropCapLines: 3,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final render =
+          key.currentContext!.findRenderObject() as RenderDocxDropCap;
+      final capGlyph = render.firstChild! as RenderDocxParagraph;
+      final narrowText = render.childAfter(capGlyph)! as RenderDocxParagraph;
+      final remainderText =
+          render.childAfter(narrowText)! as RenderDocxParagraph;
+
+      expect(narrowText.plainText, '');
+      expect(remainderText.plainText, 'Hi');
+    });
+
+    testWidgets(
         'rest-of-paragraph text containing an inline WidgetSpan does not '
         'crash the split-point measurer', (tester) async {
       final key = GlobalKey();
