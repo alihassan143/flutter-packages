@@ -477,9 +477,19 @@ class DocxWidgetGenerator {
               .clamp(0.0, availableHeight);
           final split = _splitElementToFit(remaining, spaceLeft, slotWidth);
           if (split.fitted == null) {
-            // Nothing fits even on an empty slot (e.g. one line/row/item
-            // taller than a page) - place it whole rather than loop
-            // forever; it overflows its container same as before this change.
+            if (currentSlotContent.isNotEmpty) {
+              // Nothing of `remaining` fits what's left of *this* slot (a
+              // `cantSplit` table row refusing to be forced into it - see
+              // _splitTableToFit) but might fit a fresh one, which has
+              // `availableHeight` to offer instead of `spaceLeft` - defer
+              // rather than cramming it in here (issue #67).
+              startNewSlot();
+              continue;
+            }
+            // Already an empty slot and still nothing fits (e.g. one
+            // line/row/item taller than a whole page) - place it whole
+            // rather than loop forever; it overflows its container same as
+            // before this change.
             currentSlotContent
                 .addAll(_generateBlockWidgets([remaining], counter: counter));
             currentSlotHeight = availableHeight;
@@ -809,9 +819,21 @@ class DocxWidgetGenerator {
     return rowHeight;
   }
 
-  /// Splits [table] between rows (never mid-row, matching DOCX's
-  /// `cantSplit` row semantics). Repeats a `w:tblHeader` row at the top of
-  /// the continuation, same as Word does.
+  /// Splits [table] between rows (never mid-row - every row is already
+  /// placed whole or deferred whole, regardless of `cantSplit`). Repeats a
+  /// `w:tblHeader` row at the top of the continuation, same as Word does.
+  ///
+  /// A row's own `DocxTableRow.cantSplit` (OOXML `<w:cantSplit/>`, see
+  /// issue #67) matters for the one case row-atomicity alone doesn't cover:
+  /// the *first* row being considered here doesn't fit [maxHeight], so
+  /// there's nothing yet in `fittedRows` to cut before it - every other row
+  /// just gets deferred to `remainder` via the check below, but the first
+  /// row has no predecessor to defer *from*. Non-`cantSplit` rows keep the
+  /// old behavior (forced in anyway; it's the "page is already full"
+  /// fallback other callers rely on). A `cantSplit` row instead reports
+  /// "nothing fits" (`fitted: null`) so `_paginateElements` moves it to a
+  /// fresh slot - which has the room `maxHeight` (the current slot's
+  /// *remaining* space) didn't - instead of cramming it in.
   ({DocxTable? fitted, DocxTable? remainder, double fittedHeight})
       _splitTableToFit(DocxTable table, double maxHeight, double pageWidth) {
     final fittedRows = <DocxTableRow>[];
@@ -820,21 +842,26 @@ class DocxWidgetGenerator {
     for (var i = 0; i < table.rows.length; i++) {
       final row = table.rows[i];
       final rowHeight = _measureRowHeight(row, pageWidth);
-      if (used + rowHeight > maxHeight && fittedRows.isNotEmpty) {
-        final remainderRows = table.rows.sublist(i);
-        final headerRow =
-            table.rows.isNotEmpty && table.rows.first.isHeader
-                ? table.rows.first
-                : null;
-        final continuationRows =
-            headerRow != null && !remainderRows.first.isHeader
-                ? [headerRow, ...remainderRows]
-                : remainderRows;
-        return (
-          fitted: table.copyWith(rows: fittedRows),
-          remainder: table.copyWith(rows: continuationRows),
-          fittedHeight: used,
-        );
+      if (used + rowHeight > maxHeight) {
+        if (fittedRows.isNotEmpty) {
+          final remainderRows = table.rows.sublist(i);
+          final headerRow =
+              table.rows.isNotEmpty && table.rows.first.isHeader
+                  ? table.rows.first
+                  : null;
+          final continuationRows =
+              headerRow != null && !remainderRows.first.isHeader
+                  ? [headerRow, ...remainderRows]
+                  : remainderRows;
+          return (
+            fitted: table.copyWith(rows: fittedRows),
+            remainder: table.copyWith(rows: continuationRows),
+            fittedHeight: used,
+          );
+        }
+        if (row.cantSplit) {
+          return (fitted: null, remainder: table, fittedHeight: 0);
+        }
       }
       fittedRows.add(row);
       used += rowHeight;

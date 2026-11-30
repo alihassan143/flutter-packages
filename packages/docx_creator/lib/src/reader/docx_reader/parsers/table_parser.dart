@@ -203,8 +203,9 @@ class TableParser {
         bool isHeader = false;
         String? cnfStyle;
         int? height;
+        bool cantSplit = false;
 
-        // Check for header row property, cnfStyle, and row height
+        // Check for header row property, cnfStyle, row height, and cantSplit
         final trPr = child.getElement('w:trPr');
         if (trPr != null) {
           if (trPr.getElement('w:tblHeader') != null) {
@@ -219,6 +220,9 @@ class TableParser {
           if (trHeight != null) {
             height = int.tryParse(trHeight.getAttribute('w:val') ?? '');
           }
+          if (trPr.getElement('w:cantSplit') != null) {
+            cantSplit = true;
+          }
         }
 
         for (var cellNode in child.children) {
@@ -232,6 +236,7 @@ class TableParser {
             isHeader: isHeader,
             cnfStyle: cnfStyle,
             height: height,
+            cantSplit: cantSplit,
           ));
         }
       }
@@ -252,6 +257,7 @@ class TableParser {
       final r = grid[i];
       final isHeaderRow = i < rawRows.length ? rawRows[i].isHeader : false;
       final rowCnfStyle = i < rawRows.length ? rawRows[i].cnfStyle : null;
+      final rowCantSplit = i < rawRows.length ? rawRows[i].cantSplit : false;
       final cells = <DocxTableCell>[];
       int colIndex = 0;
 
@@ -298,6 +304,7 @@ class TableParser {
         isHeader: isHeaderRow,
         cnfStyle: rowCnfStyle,
         height: rowHeight,
+        cantSplit: rowCantSplit,
       ));
     }
 
@@ -786,11 +793,13 @@ class _TempRow {
   final bool isHeader;
   final String? cnfStyle;
   final int? height;
+  final bool cantSplit;
 
   _TempRow({
     required this.cells,
     this.isHeader = false,
     this.cnfStyle,
     this.height,
+    this.cantSplit = false,
   });
 }
