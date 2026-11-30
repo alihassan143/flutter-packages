@@ -9,6 +9,10 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     strategy:
+      # Each tag only ever matches one package's version (see the version-
+      # match check below) - a mismatch failing in one matrix job must
+      # never cancel a different job that's genuinely mid-publish.
+      fail-fast: false
       matrix:
         package: [htmltopdfwidgets, htmltopdf_syncfusion, docx_creator, docx_file_viewer, native_pdf_engine, native_video_toolkit]
     environment:
@@ -18,9 +22,6 @@ jobs:
       id-token: write # Required for authentication using OIDC
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          fetch-tags: true
 
       - uses: subosito/flutter-action@v2
         with:
@@ -31,22 +32,22 @@ jobs:
       - name: Check for changes
         id: check_changes
         run: |
-          # Compare against the previous tag, not just one commit back - a
-          # release can span several commits (e.g. a version bump followed
-          # by changelog-wording fixups), and HEAD~1 only ever sees the
-          # last one of those, silently skipping every other package.
-          prev_tag=$(git describe --tags --abbrev=0 "${GITHUB_REF_NAME}^" 2>/dev/null || echo "")
-          if [ -z "$prev_tag" ]; then
-            range=$(git rev-list --max-parents=0 HEAD)
-          else
-            range="$prev_tag"
-          fi
-          if git diff --name-only "$range" HEAD | grep "^packages/${{ matrix.package }}/"; then
+          # pub.dev's OIDC trust config for each package only accepts a tag
+          # that exactly matches that package's own pubspec version (e.g.
+          # native_pdf_engine 0.1.0 requires tag "v0.1.0") - pushing one
+          # tag can only ever satisfy one package's exact version, so this
+          # must key off version match, not "did files change": attempting
+          # to publish a package whose version doesn't match this tag
+          # always fails the OIDC check, and with the matrix's default
+          # fail-fast, that failure can cancel a *different* matrix job
+          # that's genuinely mid-upload for the tag that does match it.
+          pkg_version=$(grep '^version:' packages/${{ matrix.package }}/pubspec.yaml | sed 's/version: *//')
+          if [ "$GITHUB_REF_NAME" = "v$pkg_version" ]; then
             echo "changed=true" >> $GITHUB_OUTPUT
-            echo "Changes detected in packages/${{ matrix.package }} since $range"
+            echo "Tag $GITHUB_REF_NAME matches packages/${{ matrix.package }}'s version ($pkg_version)"
           else
             echo "changed=false" >> $GITHUB_OUTPUT
-            echo "No changes in packages/${{ matrix.package }} since $range"
+            echo "Tag $GITHUB_REF_NAME does not match packages/${{ matrix.package }}'s version ($pkg_version) - skipping"
           fi
 
       - name: Install dependencies

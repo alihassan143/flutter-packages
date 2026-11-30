@@ -1,4 +1,4 @@
-## 0.1.0
+## 0.1.1
 Bumped `jni`, `jni_flutter`, `objective_c`, `jnigen`, and `ffigen` to their latest versions and rewrote both binding-generation scripts for their new APIs. Regenerated all Android/iOS/macOS bindings (the iOS/macOS ones had gone silently empty from an `==` that should've been `=` in a filter callback — fixed that too).
 
 ### Android Gradle Plugin 9 Support
