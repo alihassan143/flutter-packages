@@ -34,6 +34,7 @@ class DocxTableRenderWidget extends MultiChildRenderObjectWidget {
       rowLengths: _rowLengths,
       cellWidths: _flatCellWidths,
       rowMinHeights: rowMinHeights,
+      textDirection: Directionality.of(context),
     );
   }
 
@@ -42,6 +43,7 @@ class DocxTableRenderWidget extends MultiChildRenderObjectWidget {
     renderObject
       ..rowLengths = _rowLengths
       ..cellWidths = _flatCellWidths
-      ..rowMinHeights = rowMinHeights;
+      ..rowMinHeights = rowMinHeights
+      ..textDirection = Directionality.of(context);
   }
 }

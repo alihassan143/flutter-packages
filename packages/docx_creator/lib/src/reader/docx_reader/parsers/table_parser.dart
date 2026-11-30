@@ -220,9 +220,7 @@ class TableParser {
           if (trHeight != null) {
             height = int.tryParse(trHeight.getAttribute('w:val') ?? '');
           }
-          if (trPr.getElement('w:cantSplit') != null) {
-            cantSplit = true;
-          }
+          cantSplit = _onOffElement(trPr.getElement('w:cantSplit'));
         }
 
         for (var cellNode in child.children) {
@@ -715,6 +713,13 @@ class TableParser {
     }
 
     return style;
+  }
+
+  /// OOXML on/off element: present and not explicitly `w:val="0"/"false"/"off"`.
+  static bool _onOffElement(XmlElement? el) {
+    if (el == null) return false;
+    final val = el.getAttribute('w:val');
+    return val == null || !['0', 'false', 'off'].contains(val.toLowerCase());
   }
 }
 

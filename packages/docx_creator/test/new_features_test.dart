@@ -1,3 +1,4 @@
+import 'package:archive/archive.dart';
 import 'package:docx_creator/docx_creator.dart';
 import 'package:test/test.dart';
 import 'package:xml/xml.dart';
@@ -350,6 +351,32 @@ void main() {
       final readTable = readDoc.elements.whereType<DocxTable>().first;
       expect(readTable.rows.first.cantSplit, true);
       expect(readTable.rows[1].cantSplit, false);
+    });
+
+    test('<w:cantSplit w:val="off"/> imports as disabled, not enabled', () {
+      // OOXML on/off elements are enabled by mere presence *unless* an
+      // explicit off value says otherwise - w:val="off" (also "0"/"false")
+      // must disable cantSplit, not enable it (CodeRabbit catch on #150).
+      final xml = XmlDocument.parse('''
+        <w:tbl xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+          <w:tblGrid><w:gridCol w:w="1000"/></w:tblGrid>
+          <w:tr>
+            <w:trPr><w:cantSplit w:val="off"/></w:trPr>
+            <w:tc><w:p><w:r><w:t>Cell</w:t></w:r></w:p></w:tc>
+          </w:tr>
+          <w:tr>
+            <w:trPr><w:cantSplit/></w:trPr>
+            <w:tc><w:p><w:r><w:t>Cell</w:t></w:r></w:p></w:tc>
+          </w:tr>
+        </w:tbl>
+      ''');
+
+      final context = ReaderContext(Archive());
+      final parser = TableParser(context, InlineParser(context));
+      final table = parser.parse(xml.rootElement);
+
+      expect(table.rows[0].cantSplit, false);
+      expect(table.rows[1].cantSplit, true);
     });
   });
 

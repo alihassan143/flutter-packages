@@ -475,7 +475,8 @@ class DocxWidgetGenerator {
           }
           final spaceLeft = (availableHeight - currentSlotHeight)
               .clamp(0.0, availableHeight);
-          final split = _splitElementToFit(remaining, spaceLeft, slotWidth);
+          final split = _splitElementToFit(remaining, spaceLeft, slotWidth,
+              isEmptySlot: currentSlotContent.isEmpty);
           if (split.fitted == null) {
             if (currentSlotContent.isNotEmpty) {
               // Nothing of `remaining` fits what's left of *this* slot (a
@@ -667,7 +668,8 @@ class DocxWidgetGenerator {
   /// paragraphs/lists/tables are splittable; anything else comes back
   /// whole as `remainder` with `fitted: null`.
   ({DocxNode? fitted, DocxNode? remainder, double fittedHeight})
-      _splitElementToFit(DocxNode node, double maxHeight, double pageWidth) {
+      _splitElementToFit(DocxNode node, double maxHeight, double pageWidth,
+          {bool isEmptySlot = false}) {
     if (node is DocxParagraph) {
       final r = _splitParagraphToFit(node, maxHeight, pageWidth);
       return (fitted: r.fitted, remainder: r.remainder, fittedHeight: r.fittedHeight);
@@ -675,7 +677,8 @@ class DocxWidgetGenerator {
       final r = _splitListToFit(node, maxHeight, pageWidth);
       return (fitted: r.fitted, remainder: r.remainder, fittedHeight: r.fittedHeight);
     } else if (node is DocxTable) {
-      final r = _splitTableToFit(node, maxHeight, pageWidth);
+      final r = _splitTableToFit(node, maxHeight, pageWidth,
+          isEmptySlot: isEmptySlot);
       return (fitted: r.fitted, remainder: r.remainder, fittedHeight: r.fittedHeight);
     }
     return (fitted: null, remainder: node, fittedHeight: 0);
@@ -834,8 +837,20 @@ class DocxWidgetGenerator {
   /// "nothing fits" (`fitted: null`) so `_paginateElements` moves it to a
   /// fresh slot - which has the room `maxHeight` (the current slot's
   /// *remaining* space) didn't - instead of cramming it in.
+  ///
+  /// [isEmptySlot] is that fresh slot's own retry (or a table taller than
+  /// any slot, called from an already-empty one to begin with): with no
+  /// slot left to defer to, reporting "nothing fits" again would make
+  /// `_paginateElements` fall back to placing the *whole* `table` (every
+  /// row, via `remainder`) in this one overflowing slot instead of
+  /// continuing to paginate the rows after the first. So on an empty slot
+  /// the first row is forced in alone - same as a non-`cantSplit` row's
+  /// "page is already full" fallback - and the rows after it still come
+  /// back as a real `remainder` for `_paginateElements` to keep splitting
+  /// across further slots.
   ({DocxTable? fitted, DocxTable? remainder, double fittedHeight})
-      _splitTableToFit(DocxTable table, double maxHeight, double pageWidth) {
+      _splitTableToFit(DocxTable table, double maxHeight, double pageWidth,
+          {bool isEmptySlot = false}) {
     final fittedRows = <DocxTableRow>[];
     var used = 16.0; // base margin, mirrors _estimateElementHeight's table constant
 
@@ -860,7 +875,17 @@ class DocxWidgetGenerator {
           );
         }
         if (row.cantSplit) {
-          return (fitted: null, remainder: table, fittedHeight: 0);
+          if (!isEmptySlot) {
+            return (fitted: null, remainder: table, fittedHeight: 0);
+          }
+          final remainderRows = table.rows.sublist(i + 1);
+          return (
+            fitted: table.copyWith(rows: [row]),
+            remainder: remainderRows.isEmpty
+                ? null
+                : table.copyWith(rows: remainderRows),
+            fittedHeight: used + rowHeight,
+          );
         }
       }
       fittedRows.add(row);

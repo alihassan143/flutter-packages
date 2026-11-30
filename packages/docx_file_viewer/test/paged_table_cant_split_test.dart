@@ -86,4 +86,50 @@ void main() {
     expect(_hasTextContaining(tester, 'filler'), isTrue);
     expect(_hasTextContaining(tester, 'ROW0'), isTrue);
   });
+
+  testWidgets(
+      'a cantSplit first row taller than a whole fresh page is forced in '
+      'alone, and later rows keep paginating across further pages instead '
+      'of all being crammed onto that one overflowing page', (tester) async {
+    // ROW0 alone (300 words) measures far taller than this page's ~500px
+    // budget; ROW1..ROW9 (30 words each) are each a normal, much shorter
+    // row - if the bug CodeRabbit flagged on #150 were still here,
+    // `_splitTableToFit` would report "nothing fits" for the whole table
+    // once ROW0's cantSplit forces an empty-slot retry, and the outer
+    // pagination fallback would then place the *entire* remaining table -
+    // every one of ROW0..ROW9 - on this single page instead of continuing
+    // to split it across later pages.
+    final row0Words = List.generate(300, (i) => 'rw$i').join(' ');
+    final otherRowWords = List.generate(30, (i) => 'rw$i').join(' ');
+    final doc = _docWith([
+      DocxTable(
+          rows: List.generate(
+              10,
+              (i) => DocxTableRow(
+                    cantSplit: i == 0,
+                    cells: [
+                      DocxTableCell(children: [
+                        DocxParagraph(children: [
+                          DocxText('ROW$i ${i == 0 ? row0Words : otherRowWords}')
+                        ])
+                      ]),
+                    ],
+                  ))),
+    ]);
+
+    const config = DocxViewConfig(
+        pageMode: DocxPageMode.paged, pageWidth: 300, pageHeight: 600);
+    final pages = DocxWidgetGenerator(config: config).generateWidgets(doc);
+
+    expect(pages.length, greaterThan(2),
+        reason: 'ROW0 forced alone onto page 1 leaves ROW1+ to paginate '
+            'across at least one more page, rather than all 10 rows '
+            'landing on page 1');
+
+    await _pump(tester, pages.first);
+    expect(_hasTextContaining(tester, 'ROW0'), isTrue);
+    expect(_hasTextContaining(tester, 'ROW1'), isFalse,
+        reason: 'ROW1 must not be crammed onto the same overflowing page '
+            'as the oversized ROW0');
+  });
 }
