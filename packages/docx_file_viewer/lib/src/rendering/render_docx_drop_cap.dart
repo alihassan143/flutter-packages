@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart' show WidgetSpan;
 
 import '../widgets/drop_cap_text.dart';
 import 'render_docx_paragraph.dart';
@@ -44,12 +45,26 @@ class RenderDocxDropCap extends RenderBox
         ContainerRenderObjectMixin<RenderBox, _DropCapParentData>,
         RenderBoxContainerDefaultsMixin<RenderBox, _DropCapParentData> {
   RenderDocxDropCap({
+    required TextSpan text,
     required int dropCapLines,
     EdgeInsets dropCapPadding = EdgeInsets.zero,
     required TextDirection textDirection,
-  })  : _dropCapLines = dropCapLines,
+  })  : _text = text,
+        _dropCapLines = dropCapLines,
         _dropCapPadding = dropCapPadding,
         _textDirection = textDirection;
+
+  // The full, unsliced rest-of-paragraph span. Kept as our own field rather
+  // than read back from the narrow child's `.text` (which performLayout
+  // overwrites with just its slice) - a pure relayout with no accompanying
+  // widget rebuild must still see the real full span, not the previous
+  // pass's already-sliced fragment.
+  TextSpan _text;
+  set text(TextSpan value) {
+    if (_text == value) return;
+    _text = value;
+    markNeedsLayout();
+  }
 
   int _dropCapLines;
   set dropCapLines(int value) {
@@ -95,17 +110,28 @@ class RenderDocxDropCap extends RenderBox
     capGlyph.layout(const BoxConstraints(), parentUsesSize: true);
     final capWidth = capGlyph.size.width + _dropCapPadding.horizontal;
     final capHeight = capGlyph.size.height + _dropCapPadding.vertical;
-    final boundsWidth = (maxWidth - capWidth).clamp(1.0, double.infinity);
+    final boundsWidth = (maxWidth - capWidth).clamp(0.0, double.infinity);
 
-    // The widget wrapper hands both text children the full, unsliced span
-    // on every rebuild (see docx_drop_cap_render_widget.dart) - read it back
-    // before overwriting it below.
-    final fullSpan = narrowText.text as TextSpan;
+    final fullSpan = _text;
 
     var charIndexEnd = fullSpan.toPlainText().length;
     if (_dropCapLines > 0) {
+      // This measurer only needs text metrics (line height, character
+      // offsets), never paints or sizes any inline widget - but
+      // TextPainter.layout asserts a placeholder-dimensions entry per
+      // WidgetSpan regardless, so a rest-of-paragraph containing an inline
+      // image/shape/math would otherwise crash here. Dummy zero-size
+      // placeholders satisfy the assert without doing real widget layout.
+      final placeholderCount = _countWidgetSpans(fullSpan);
       final measurer =
           TextPainter(text: fullSpan, textDirection: _textDirection)
+            ..setPlaceholderDimensions(List.filled(
+              placeholderCount,
+              const PlaceholderDimensions(
+                size: Size.zero,
+                alignment: PlaceholderAlignment.middle,
+              ),
+            ))
             ..layout(maxWidth: boundsWidth);
       final yPos = _dropCapLines * measurer.preferredLineHeight;
       final charIndex = measurer.getPositionForOffset(Offset(0, yPos)).offset;
@@ -171,10 +197,29 @@ class RenderDocxDropCap extends RenderBox
       _capGlyph.getDistanceToActualBaseline(baseline);
 
   @override
-  void paint(PaintingContext context, Offset offset) =>
-      defaultPaint(context, offset);
+  void paint(PaintingContext context, Offset offset) {
+    // A drop-cap glyph wider than the available column clamps boundsWidth
+    // to 0 above rather than growing past it, but the glyph's own natural
+    // width (laid out unconstrained) can still exceed `size` in that case -
+    // clip so it's cropped instead of painting past this box's bounds.
+    context.pushClipRect(
+      needsCompositing,
+      offset,
+      Offset.zero & size,
+      (context, offset) => defaultPaint(context, offset),
+    );
+  }
 
   @override
   bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
       defaultHitTestChildren(result, position: position);
+}
+
+int _countWidgetSpans(InlineSpan span) {
+  var count = 0;
+  span.visitChildren((child) {
+    if (child is WidgetSpan) count++;
+    return true;
+  });
+  return count;
 }

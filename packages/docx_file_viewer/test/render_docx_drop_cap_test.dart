@@ -1,5 +1,6 @@
 import 'package:docx_file_viewer/docx_file_viewer.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -83,6 +84,83 @@ void main() {
 
       expect(narrowText.plainText, '');
       expect(remainderText.plainText, '');
+    });
+
+    testWidgets('a pure relayout (no widget rebuild) keeps the remainder '
+        'text instead of re-slicing the previous pass\'s narrow fragment',
+        (tester) async {
+      final boxKey = GlobalKey();
+      final dropCapKey = GlobalKey();
+      const body = 'rop caps are used to emphasize the leading paragraph '
+          'of a chapter, spanning several lines beside the big letter.';
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              key: boxKey,
+              width: 300,
+              child: DocxDropCapRenderWidget(
+                key: dropCapKey,
+                capLetter: 'D',
+                capStyle:
+                    const TextStyle(fontSize: 60, fontWeight: FontWeight.bold),
+                text: const TextSpan(text: body),
+                dropCapLines: 3,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      // Force a relayout at a new width without going through
+      // pumpWidget/updateRenderObject, simulating an ancestor constraint
+      // change (e.g. a resizable pane) that doesn't itself trigger a
+      // rebuild of this subtree.
+      final sizedBoxRender =
+          boxKey.currentContext!.findRenderObject()! as RenderConstrainedBox;
+      sizedBoxRender.additionalConstraints =
+          const BoxConstraints.tightFor(width: 150);
+      await tester.pump();
+
+      final render =
+          dropCapKey.currentContext!.findRenderObject() as RenderDocxDropCap;
+      final capGlyph = render.firstChild! as RenderDocxParagraph;
+      final narrowText = render.childAfter(capGlyph)! as RenderDocxParagraph;
+      final remainderText =
+          render.childAfter(narrowText)! as RenderDocxParagraph;
+
+      expect(narrowText.plainText + remainderText.plainText, body);
+    });
+
+    testWidgets(
+        'rest-of-paragraph text containing an inline WidgetSpan does not '
+        'crash the split-point measurer', (tester) async {
+      final key = GlobalKey();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 300,
+              child: DocxDropCapRenderWidget(
+                key: key,
+                capLetter: 'D',
+                capStyle: const TextStyle(fontSize: 60),
+                text: TextSpan(children: [
+                  const TextSpan(text: 'rop caps can contain '),
+                  WidgetSpan(child: const SizedBox(width: 10, height: 10)),
+                  const TextSpan(text: ' inline widgets.'),
+                ]),
+                dropCapLines: 3,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(key.currentContext!.findRenderObject(), isA<RenderDocxDropCap>());
     });
   });
 }

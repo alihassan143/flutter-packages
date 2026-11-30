@@ -26,12 +26,17 @@ class DocxFloatLayoutRenderWidget extends MultiChildRenderObjectWidget {
 
   @override
   RenderDocxFloatLayout createRenderObject(BuildContext context) {
-    return RenderDocxFloatLayout(spacing: spacing);
+    return RenderDocxFloatLayout(
+      spacing: spacing,
+      textDirection: Directionality.of(context),
+    );
   }
 
   @override
   void updateRenderObject(
       BuildContext context, RenderDocxFloatLayout renderObject) {
-    renderObject.spacing = spacing;
+    renderObject
+      ..spacing = spacing
+      ..textDirection = Directionality.of(context);
   }
 }

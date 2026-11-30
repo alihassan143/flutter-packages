@@ -27,13 +27,28 @@ class RenderDocxFloatLayout extends RenderBox
     with
         ContainerRenderObjectMixin<RenderBox, _FloatLayoutParentData>,
         RenderBoxContainerDefaultsMixin<RenderBox, _FloatLayoutParentData> {
-  RenderDocxFloatLayout({double spacing = 12.0}) : _spacing = spacing;
+  RenderDocxFloatLayout({
+    double spacing = 12.0,
+    required TextDirection textDirection,
+  })  : _spacing = spacing,
+        _textDirection = textDirection;
 
   double _spacing;
   double get spacing => _spacing;
   set spacing(double value) {
     if (_spacing == value) return;
     _spacing = value;
+    markNeedsLayout();
+  }
+
+  // The Row this class replaces mirrors its children under an RTL
+  // Directionality with no explicit textDirection of its own; this render
+  // object has no ambient Directionality to read during paint, so it must
+  // be told which side is visually "start" explicitly.
+  TextDirection _textDirection;
+  set textDirection(TextDirection value) {
+    if (_textDirection == value) return;
+    _textDirection = value;
     markNeedsLayout();
   }
 
@@ -104,12 +119,25 @@ class RenderDocxFloatLayout extends RenderBox
       parentUsesSize: true,
     );
 
-    (left.parentData as _FloatLayoutParentData).offset =
-        Offset.zero;
+    // "left"/"right" are the model's fixed sides (unaffected by the
+    // viewer's own text direction - DocxFloat already carries its own
+    // explicit side), but the Row this replaces mirrored visual placement
+    // under RTL Directionality; match that by swapping which side paints
+    // where, not by swapping the children's meaning.
+    final leftOnScreen = _textDirection == TextDirection.ltr ? left : right;
+    final rightOnScreen = _textDirection == TextDirection.ltr ? right : left;
+    final leftOnScreenGap =
+        _textDirection == TextDirection.ltr ? leftGap : rightGap;
+    final rightOnScreenGap =
+        _textDirection == TextDirection.ltr ? rightGap : leftGap;
+
+    (leftOnScreen.parentData as _FloatLayoutParentData).offset = Offset.zero;
     (content.parentData as _FloatLayoutParentData).offset =
-        Offset(leftWidth + leftGap, 0);
-    (right.parentData as _FloatLayoutParentData).offset =
-        Offset(leftWidth + leftGap + contentWidth + rightGap, 0);
+        Offset(leftOnScreen.size.width + leftOnScreenGap, 0);
+    (rightOnScreen.parentData as _FloatLayoutParentData).offset = Offset(
+      leftOnScreen.size.width + leftOnScreenGap + contentWidth + rightOnScreenGap,
+      0,
+    );
 
     final height = math.max(
       left.size.height,
