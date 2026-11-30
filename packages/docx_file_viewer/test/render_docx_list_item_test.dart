@@ -3,10 +3,13 @@ import 'package:docx_file_viewer/src/docx_view_config.dart';
 import 'package:docx_file_viewer/src/rendering/docx_list_item_render_widget.dart';
 import 'package:docx_file_viewer/src/rendering/docx_paragraph_render_widget.dart';
 import 'package:docx_file_viewer/src/rendering/render_docx_list_item.dart';
+import 'package:docx_file_viewer/src/rendering/render_docx_paragraph.dart';
 import 'package:docx_file_viewer/src/theme/docx_view_theme.dart';
 import 'package:docx_file_viewer/src/widget_generator/list_builder.dart';
 import 'package:docx_file_viewer/src/widget_generator/paragraph_builder.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -141,6 +144,59 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    testWidgets(
+        'a selection dragged from the marker through the content excludes '
+        'the marker glyph from the selected text', (tester) async {
+      SelectedContent? content;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SelectionArea(
+            onSelectionChanged: (selected) => content = selected,
+            child: DocxListItemRenderWidget(
+              markerWidth: 24,
+              // Same SelectionContainer.disabled wrapping ListBuilder
+              // applies in list_builder.dart - without it the marker would
+              // register its own selectable fragment and get swept into
+              // the drag below.
+              marker: SelectionContainer.disabled(
+                child: DocxParagraphRenderWidget(
+                  text: const TextSpan(text: '•'),
+                ),
+              ),
+              content: DocxParagraphRenderWidget(
+                key: const Key('content'),
+                text: const TextSpan(text: 'Item one'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final contentParagraph = tester.renderObject<RenderDocxParagraph>(
+          find.byKey(const Key('content')));
+      final startGlobal = contentParagraph
+          .localToGlobal(contentParagraph.getCaretRect(const TextPosition(offset: 0)).center);
+      final endGlobal = contentParagraph
+          .localToGlobal(contentParagraph.getCaretRect(const TextPosition(offset: 8)).center);
+
+      // Start the drag before the content's own left edge - inside the
+      // marker's column - to simulate a selection that sweeps across the
+      // bullet on its way into the text.
+      final gesture = await tester.startGesture(
+        startGlobal - const Offset(20, 0),
+        kind: PointerDeviceKind.mouse,
+      );
+      addTearDown(gesture.removePointer);
+      await tester.pump();
+      await gesture.moveTo(endGlobal);
+      await gesture.up();
+      await tester.pump();
+
+      expect(content, isNotNull);
+      expect(content!.plainText, 'Item one');
     });
   });
 }

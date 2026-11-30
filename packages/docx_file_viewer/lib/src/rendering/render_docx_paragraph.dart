@@ -91,7 +91,13 @@ class RenderDocxParagraph extends RenderBox
   /// The color the selection highlight is painted with. Set from
   /// `DefaultSelectionStyle.of(context)` by [DocxParagraphRenderWidget], the
   /// same ambient style [RichText]'s own selection painting reads.
-  Color? selectionColor;
+  Color? _selectionColor;
+  Color? get selectionColor => _selectionColor;
+  set selectionColor(Color? value) {
+    if (_selectionColor == value) return;
+    _selectionColor = value;
+    markNeedsPaint();
+  }
 
   // A LeaderLayer for the selection handles is only pushed while a selection
   // fragment exists, so compositing is only needed then - same condition

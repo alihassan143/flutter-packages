@@ -184,7 +184,13 @@ class ListBuilder {
       // render_docx_paragraph.dart's _DocxParagraphSelectable.
       Widget listItem = DocxListItemRenderWidget(
         markerWidth: markerWidth,
-        marker: markerWidget,
+        // SelectionContainer.disabled keeps the marker out of the
+        // SelectionArea wrapped around this whole list item below - the
+        // marker was never selectable (see the comment above), and
+        // DocxParagraphRenderWidget now always registers itself with
+        // whatever SelectionContainer is ambient, so without this it would
+        // start picking up drag/selectAll selection like real content.
+        marker: SelectionContainer.disabled(child: markerWidget),
         content: DocxParagraphRenderWidget(text: contentSpan),
       );
       if (config.enableSelection) {
