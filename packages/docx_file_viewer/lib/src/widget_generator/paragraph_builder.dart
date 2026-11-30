@@ -8,6 +8,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../docx_view_config.dart';
 import '../theme/docx_view_theme.dart';
 
+import '../rendering/docx_drop_cap_render_widget.dart';
+import '../rendering/docx_float_layout_render_widget.dart';
 import '../rendering/docx_paragraph_render_widget.dart';
 import '../utils/docx_units.dart';
 import '../widgets/drop_cap_text.dart';
@@ -349,27 +351,40 @@ class ParagraphBuilder {
       );
     }
 
-    // Build the text widget
-    Widget textWidget = config.enableSelection
-        ? SelectableText.rich(textSpan, textAlign: textAlign)
-        : RichText(text: textSpan, textAlign: textAlign);
+    // OS-level text selection stays on the IntrinsicHeight/Row/
+    // SelectableText.rich composition for now - same guard as the
+    // non-float path above - since the custom render core below doesn't do
+    // its own selection UI yet.
+    if (config.enableSelection) {
+      return IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (leftElements.isNotEmpty) ...[
+              buildFloatColumn(leftElements),
+              const SizedBox(width: floatSpacing),
+            ],
+            Expanded(
+              child: SelectableText.rich(textSpan, textAlign: textAlign),
+            ),
+            if (rightElements.isNotEmpty) ...[
+              const SizedBox(width: floatSpacing),
+              buildFloatColumn(rightElements),
+            ],
+          ],
+        ),
+      );
+    }
 
-    // Use IntrinsicHeight to allow text to wrap naturally beside floats
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (leftElements.isNotEmpty) ...[
-            buildFloatColumn(leftElements),
-            const SizedBox(width: floatSpacing),
-          ],
-          Expanded(child: textWidget),
-          if (rightElements.isNotEmpty) ...[
-            const SizedBox(width: floatSpacing),
-            buildFloatColumn(rightElements),
-          ],
-        ],
-      ),
+    // The custom RenderDocxFloatLayout core (see lib/src/rendering/): one
+    // render object laying out the float columns and the text side by
+    // side, with the text itself going through RenderDocxParagraph instead
+    // of RichText - same as the non-float path above.
+    return DocxFloatLayoutRenderWidget(
+      spacing: floatSpacing,
+      left: buildFloatColumn(leftElements),
+      content: DocxParagraphRenderWidget(text: textSpan, textAlign: textAlign),
+      right: buildFloatColumn(rightElements),
     );
   }
 
@@ -1039,14 +1054,6 @@ class ParagraphBuilder {
         height: 1.0,
         fontWeight: FontWeight.bold);
 
-    final painter = TextPainter(
-      text: TextSpan(text: dropCap.letter, style: dropCapStyle),
-      textDirection: TextDirection.ltr,
-    )..layout();
-
-    final dcWidth = painter.width;
-    final dcHeight = painter.height;
-
     // Use theme defaults for the body text of the drop cap paragraph
     final bodyStyle = TextStyle(
       fontSize: defaultFontSize,
@@ -1057,29 +1064,62 @@ class ParagraphBuilder {
 
     final spans = buildInlineSpans(dropCap.restOfParagraph);
     final fullTextSpan = TextSpan(children: spans, style: bodyStyle);
+    final dropCapPadding =
+        EdgeInsets.only(right: (dropCap.hSpace / 20.0).clamp(4.0, 20.0));
 
-    String restPlainText = '';
-    for (final inline in dropCap.restOfParagraph) {
-      if (inline is DocxText) {
-        restPlainText += inline.content;
+    // OS-level text selection stays on DropCapText/SelectableText.rich for
+    // now - same guard as the non-drop-cap paragraph path above (see
+    // _buildNativeParagraph's flushBuffer), for the same reason: the custom
+    // render core below doesn't do its own selection UI yet. Also falls back
+    // here whenever the rest-of-paragraph contains a WidgetSpan (an inline
+    // image/shape/math, or bordered text - see buildInlineSpans/DocxText's
+    // border handling): DocxDropCapRenderWidget strips WidgetSpans rather
+    // than crash on the fixed-vs-sliced-children mismatch they'd otherwise
+    // cause (see that class's doc comment), which would silently drop that
+    // content instead of rendering it - DropCapText doesn't have the same
+    // limitation.
+    if (config.enableSelection || containsWidgetSpan(fullTextSpan)) {
+      final painter = TextPainter(
+        text: TextSpan(text: dropCap.letter, style: dropCapStyle),
+        textDirection: TextDirection.ltr,
+      )..layout();
+
+      String restPlainText = '';
+      for (final inline in dropCap.restOfParagraph) {
+        if (inline is DocxText) {
+          restPlainText += inline.content;
+        }
       }
+
+      return Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        child: DropCapText(
+          restPlainText, // Only the rest of paragraph text, matching textSpan
+          textSpan: fullTextSpan,
+          dropCap: DropCap(
+            width: painter.width,
+            height: painter.height,
+            child: Text(dropCap.letter, style: dropCapStyle),
+          ),
+          mode: DropCapMode.inside,
+          forceNoDescent: true,
+          dropCapLines: dropCap.lines,
+          dropCapPadding: dropCapPadding,
+        ),
+      );
     }
 
+    // The custom RenderDocxDropCap core (see lib/src/rendering/): the same
+    // DropCapMode.inside layout, reusing RenderDocxParagraph for the glyph
+    // and both text columns instead of RichText under a LayoutBuilder.
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      child: DropCapText(
-        restPlainText, // Only the rest of paragraph text, matching textSpan
-        textSpan: fullTextSpan,
-        dropCap: DropCap(
-          width: dcWidth,
-          height: dcHeight,
-          child: Text(dropCap.letter, style: dropCapStyle),
-        ),
-        mode: DropCapMode.inside,
-        forceNoDescent: true,
+      child: DocxDropCapRenderWidget(
+        capLetter: dropCap.letter,
+        capStyle: dropCapStyle,
+        text: fullTextSpan,
         dropCapLines: dropCap.lines,
-        dropCapPadding:
-            EdgeInsets.only(right: (dropCap.hSpace / 20.0).clamp(4.0, 20.0)),
+        dropCapPadding: dropCapPadding,
       ),
     );
   }

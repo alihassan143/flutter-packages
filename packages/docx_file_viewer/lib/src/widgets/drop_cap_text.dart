@@ -377,10 +377,21 @@ class DropCapText extends StatelessWidget {
     );
   }
 
-  TextSpan? _sliceTextSpan(TextSpan span, int start, [int? end]) {
-    if (end != null && start >= end) return null;
-    return _DropCapSliceWalker(start, end).slice(span);
-  }
+  TextSpan? _sliceTextSpan(TextSpan span, int start, [int? end]) =>
+      sliceDropCapTextSpan(span, start, end);
+}
+
+/// Returns the subrange `[start, end)` of [span]'s text content (character
+/// offsets, a [WidgetSpan] counting as one character) as a new [TextSpan],
+/// or `null` when the range is empty.
+///
+/// Shared by [DropCapText]'s own `inside`-mode splitting and
+/// [RenderDocxDropCap] (see `rendering/render_docx_drop_cap.dart`), which
+/// needs the identical slice to decide how much text fits beside the drop
+/// cap glyph at a given width.
+TextSpan? sliceDropCapTextSpan(TextSpan span, int start, [int? end]) {
+  if (end != null && start >= end) return null;
+  return _DropCapSliceWalker(start, end).slice(span);
 }
 
 class _DropCapSliceWalker {
