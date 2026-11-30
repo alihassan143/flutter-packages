@@ -23,11 +23,11 @@ void main() {
             child: DocxListItemRenderWidget(
               key: key,
               markerWidth: 24,
-              marker: const DocxParagraphRenderWidget(
-                text: TextSpan(text: '•'),
+              marker: DocxParagraphRenderWidget(
+                text: const TextSpan(text: '•'),
               ),
-              content: const DocxParagraphRenderWidget(
-                text: TextSpan(text: 'Item one'),
+              content: DocxParagraphRenderWidget(
+                text: const TextSpan(text: 'Item one'),
               ),
             ),
           ),
@@ -105,12 +105,14 @@ void main() {
       final contentTexts = tester
           .widgetList<DocxListItemRenderWidget>(
               find.byType(DocxListItemRenderWidget))
-          .map((w) => (w.content as DocxParagraphRenderWidget).text.toPlainText())
+          .map((w) =>
+              (w.content as DocxParagraphRenderWidget).text.toPlainText())
           .toList();
       expect(contentTexts, ['Item one', 'Item two']);
     });
 
-    testWidgets('selection mode (default) still uses the Row/SelectableText fallback',
+    testWidgets(
+        'selection mode (default) still uses the Row/SelectableText fallback',
         (tester) async {
       final paragraphBuilder = ParagraphBuilder(
         config: const DocxViewConfig(),
