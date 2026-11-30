@@ -40,7 +40,7 @@ class DocxParser {
 
       final body = document.body;
       if (body == null) return [];
-      return blockParser.parseChildren(body.nodes);
+      return await blockParser.parseChildren(body.nodes);
     } catch (e) {
       throw DocxParserException(
         'Failed to parse HTML: $e',
