@@ -1,7 +1,4 @@
 ## 0.1.0
-
-Fixed a Gradle build error: `kotlinOptions { jvmTarget = ... }` is a hard compile error on current Kotlin Gradle Plugin versions, not just a warning. Moved to the `compilerOptions` DSL in both the plugin and the example app. Left `android.builtInKotlin`/`android.newDsl` turned off for now since `device_info_plus` hasn't migrated yet and flipping those breaks it.
-
 Bumped `jni`, `jni_flutter`, `objective_c`, `jnigen`, and `ffigen` to their latest versions and rewrote both binding-generation scripts for their new APIs. Regenerated all Android/iOS/macOS bindings (the iOS/macOS ones had gone silently empty from an `==` that should've been `=` in a filter callback — fixed that too).
 
 ### Android Gradle Plugin 9 Support
